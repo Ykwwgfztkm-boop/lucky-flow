@@ -71,3 +71,18 @@
 - `library.js` 示例元数据后台补齐失败时改为保留占位（不再删除照片），避免网络抖动导致内置照片短暂缺失。
 - `showcase/final/` 全部实测截图（01–12、14、16）用新照片重拍；`13-sample-contact-sheet.jpg` 重制为 12 张新照片联系表（1200×1007）；`showcase/展示.html`、`README.md` 的文案、替代文字与统计（12 张内置照片）同步更新。
 - 实测：本地 12 张加载稳定（连续 3 次刷新均为 12）；抽中 sample-07；SW v8 控制下断网刷新完整加载 12 张并可抽取；控制台 0 报错。照片已随公开 GitHub Pages 站点公开。
+
+## 音效修复（手机无声）与细腻震动反馈
+
+### 手机音效没出现 — 修复
+- **iOS 音频会话**：`audio.js` 在 `init/unlock` 调用 `navigator.audioSession.type = 'playback'`（Safari 16.4+），绕过 iPhone 静音拨片对 WebAudio 的静音；`visibilitychange` 隐藏时切回 `ambient`、回到前台及 `pageshow` 时先 `ambient` 再 `playback` 循环强制刷新（规避 iOS 26.x GPU 重启后会话卡在 ambient 的问题）。
+- **iOS WebAudio 解锁**：`unlock()` 现在会在用户手势调用栈内播放 1 帧静音 buffer 做 priming，再 `resume()`；`app.js` 新增 `pointerup / touchend / click`（capture）解锁监听（原来只有 `pointerdown/keydown`）；`canPlay()` 在刚解锁的 700ms 窗口内允许先把声音排进时间线（处于 suspended 时自动再 `resume()`），解决“点抽取”同一次点击里 whoosh 因 ctx 尚未 running 被跳过的问题。
+- **音量提升**：主增益 `0.9→1.0`、输出 `0.55→0.95`，并对关键音效峰值上调（转轮过卡 0.05→0.065、落定铃音 0.14→0.19、入托盘 0.08→0.105、错误 0.07→0.09、点击/导航/吸附/开关等小幅上调），整体约响 2 倍，手机外放更清晰且不削波。
+- **确认音**：点「音效」开关打开时立刻播放一声确认音（`ui toggle`），方便在手机上马上测试声音。
+- **自检诊断**：新增 `LuckyAudio.getDiagnostics()` 与 `__lucky.getAudioDiagnostics()`（返回 ctx 状态、采样率、master/output 增益、audioSession 类型、userActivation 与最近日志）。
+
+### 细腻震动反馈 — 新增 `js/haptics.js`（`window.LuckyHaptics`）
+- **声音事件同帧映射**：`app.js` 的 `audioCall()` 统一把音效事件转发为触觉事件；`__lucky.getHapticsDiagnostics()` 可查看模式与最近日志。
+- **Android / 支持 Vibration API 的浏览器（模式 `vibrate`）**：按钮轻点 6ms、分段 5ms、开关 9/7ms、抽起 11ms、转轮/倾斜/拖拽过卡刻度 4–8ms（≥30ms 间隔）、落定双脉冲 `[12,30,18]`（多抽后续 `[10,24,14]`）、入托盘 6ms、吸附 6–10ms、错误 `[12,45,12]`。
+- **iPhone（模式 `ios-switch`）**：iOS 26.5+ 起 WebKit 只允许真实点按原生 `input[type=checkbox][switch]` 或其关联 label 触发轻触觉（脚本点击不再生效）。因此在主要按钮（抽取、图片库、音效、体感、分段 1/3/5、不重复、清空、结果条缩略图、图片库关闭/添加/恢复、减弱透明、添加磁贴、空态按钮、引导关闭）内自动叠加透明 `.haptic-overlay` label（MutationObserver 为动态按钮补挂）；真实点按由系统给轻触觉，click 冒泡继续触发原动作。转轮中途/落定的动画震动在 iPhone 网页端受系统限制无法触发。
+- **实测（本机 Chromium 移动仿真）**：Android 模式一次单抽捕获到 `[11, 6, 6, 7×…, 5, [12,30,18], 6]` 全部触发、音频 `ctx=running / master=1 / output=0.95`；iOS 模式生成 19+ 个按钮触觉层（结果条动态按钮增至 20），点按抽取/分段/图片库均触发 `ios-tap` 且原功能正常；320/390 布局无回归，控制台 0 报错。Service Worker 缓存升至 `lucky-flow-v10`（新增 haptics.js，共 27 项）；同时把安装改为 6 路并发逐项预缓存 + 失败重试一次（失败项写入 `__precache_failed.txt` 供诊断），修复原先 `cache.addAll` 在本机测试里静默漏掉 4 项（根路径与 3 个图标）的问题，实测 27/27 全部缓存、断网刷新正常。

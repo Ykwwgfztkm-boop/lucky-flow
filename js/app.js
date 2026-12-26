@@ -304,12 +304,51 @@
     return (springPosAt(sp, t + h) - springPosAt(sp, t - h)) / (2 * h);
   }
 
-  // 播放声音广播（全程 try/catch，LuckyAudio 缺失或异常不影响视觉）
+  function hapticsCall(method) {
+    var h = window.LuckyHaptics;
+    if (!h || typeof h[method] !== 'function') return undefined;
+    var args = Array.prototype.slice.call(arguments, 1);
+    try { return h[method].apply(h, args); } catch (e) { return undefined; }
+  }
+
+  /* 声音事件 → 震动事件的统一映射：同一帧触发，画面 / 声音 / 触觉同步 */
+  function hapticsForAudio(method, args) {
+    var h = window.LuckyHaptics;
+    if (!h) return;
+    if (method === 'startSpin') { if (h.spinStart) h.spinStart(); return; }
+    if (method === 'tick') { if (h.tick) h.tick(args[0]); return; }
+    if (method === 'land') {
+      var lo = (args[0] && typeof args[0] === 'object') ? args[0] : {};
+      if (h.land) h.land(lo.pickIndex || 0);
+      return;
+    }
+    if (method === 'collect') { if (h.collect) h.collect(args[0]); return; }
+    if (method === 'error') { if (h.error) h.error(); return; }
+    if (method === 'ui') {
+      var kind = args[0];
+      var opts = (args[1] && typeof args[1] === 'object') ? args[1] : {};
+      if (kind === 'tap') { if (h.tap) h.tap(); }
+      else if (kind === 'nav') { if (h.nav) h.nav(); }
+      else if (kind === 'snap') { if (h.snap) h.snap(opts.strength); }
+      else if (kind === 'segment') { if (h.select) h.select(); }
+      else if (kind === 'toggle') { if (h.toggle) h.toggle(!!opts.on); }
+      else if (kind === 'remove') { if (h.tap) h.tap(); }
+      else if (kind === 'clear') { if (h.select) h.select(); }
+      else if (kind === 'sheetOpen' || kind === 'sheetClose') { if (h.tap) h.tap(); }
+      /* toast / idleTick 不震动，避免打扰 */
+    }
+  }
+
+  // 播放声音广播（全程 try/catch，LuckyAudio 缺失或异常不影响视觉）；同时转发触觉反馈
   function audioCall(method) {
     var a = window.LuckyAudio;
-    if (!a || typeof a[method] !== 'function') return undefined;
     var args = Array.prototype.slice.call(arguments, 1);
-    try { return a[method].apply(a, args); } catch (e) { return undefined; }
+    var res;
+    if (a && typeof a[method] === 'function') {
+      try { res = a[method].apply(a, args); } catch (e) { res = undefined; }
+    }
+    try { hapticsForAudio(method, args); } catch (e) { /* noop */ }
+    return res;
   }
   function unlockAudio() { audioCall('unlock'); }
 
@@ -4059,7 +4098,9 @@
     if (state.photos.length < 2) return;
     var v = tiltVelocity();
     if (Math.abs(v) > 0.02) {
+      var prevNearest = Math.round(pos);
       pos += v * dt;
+      if (Math.round(pos) !== prevNearest) hapticsCall('tick', 0.4); /* 倾斜经过每张卡时极轻的“哒”一下 */
       frameSpeed = v;
       tilt.moving = true;
       tilt.stopAt = Infinity;
@@ -4597,6 +4638,9 @@
     try { window.localStorage.setItem(SOUND_KEY, next ? '1' : '0'); } catch (e) { /* noop */ }
     state.soundOn = next;
     syncSoundUI();
+    /* 打开音效时立刻给一声确认音，方便在手机上马上确认声音正常；关闭时也给一下轻震动 */
+    if (next) audioCall('ui', 'toggle', { on: true });
+    else hapticsCall('toggle', false);
     return next;
   }
 
@@ -5024,7 +5068,9 @@
     drag.samples.push({ t: now, x: e.clientX });
     var cutoff = now - 100;
     while (drag.samples.length > 2 && drag.samples[1].t < cutoff) drag.samples.shift();
+    var dragPrevNearest = Math.round(pos);
     pos = drag.startPos - (e.clientX - drag.startX) / pitchPx;
+    if (Math.round(pos) !== dragPrevNearest) hapticsCall('tick', 0.35); /* 拖过每张卡时极轻的触觉刻度 */
     if (e.cancelable) e.preventDefault();
   }
 
@@ -5283,6 +5329,9 @@
    * ========================================================================== */
   function bindEvents() {
     document.addEventListener('pointerdown', function () { unlockAudio(); }, true);
+    document.addEventListener('pointerup', function () { unlockAudio(); }, true);
+    document.addEventListener('touchend', function () { unlockAudio(); }, { capture: true, passive: true });
+    document.addEventListener('click', function () { unlockAudio(); }, true);
     document.addEventListener('keydown', function () { unlockAudio(); }, true);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointermove', onDocPointerMove, { passive: true });
@@ -5513,8 +5562,9 @@
       dom.body.dataset.empty = 'true';
       dom.body.dataset.processing = 'false';
     }
-    // 音频初始化 + 读取初始开关
+    // 音频 / 触觉初始化 + 读取初始开关
     audioCall('init');
+    hapticsCall('init');
     var a = window.LuckyAudio;
     var on = true;
     if (a && typeof a.isEnabled === 'function') {
@@ -5708,6 +5758,20 @@
     setNoRepeat: function (on) { return setNoRepeat(on, { user: false }); },
     setSound: function (on) { return setSoundEnabled(!!on, true); },
     toggleSound: function () { return toggleSound(); },
+    getAudioDiagnostics: function () {
+      var a = window.LuckyAudio;
+      if (a && typeof a.getDiagnostics === 'function') {
+        try { return a.getDiagnostics(); } catch (e) { /* noop */ }
+      }
+      return null;
+    },
+    getHapticsDiagnostics: function () {
+      var h = window.LuckyHaptics;
+      if (h && typeof h.getDiagnostics === 'function') {
+        try { return h.getDiagnostics(); } catch (e) { /* noop */ }
+      }
+      return null;
+    },
     toggleTilt: function () { requestTiltToggle(); },
     setTiltEnabled: function (on) {
       if (on) enableTilt(); else disableTilt(false);

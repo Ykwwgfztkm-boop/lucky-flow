@@ -2483,6 +2483,36 @@ html[data-safe-fallback="true"] .toast-region {
   #btnLibrary { padding: 0 10px; }
 }
 
+/* 震动反馈：iOS 原生 switch 触觉层
+   - .lf-haptic-switch 是隐藏的原生开关；.haptic-overlay 是叠在按钮上的透明 label，
+     手指点上去由系统给一下轻触觉，click 会冒泡到原按钮继续触发原动作。 */
+.has-haptic { position: relative; }
+.haptic-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.has-haptic:has(> .haptic-overlay:active) {
+  transform: scale(0.965);
+}
+.lf-haptic-switch {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) scale(0.4);
+  transform-origin: 50% 100%;
+  z-index: -1;
+}
+
 /* 手机横屏且高度很矮时：空间不够排下卡片与控制栏，提示转回竖屏（仅触屏设备，桌面矮窗口不受影响） */
 .rotate-hint { display: none; }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {

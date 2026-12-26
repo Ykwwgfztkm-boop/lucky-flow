@@ -10,7 +10,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'lucky-flow-v8';
+var CACHE_VERSION = 'lucky-flow-v10';
 
 var BASE_PRECACHE = [
   './',
@@ -20,6 +20,7 @@ var BASE_PRECACHE = [
   './css/app.css',
   './js/library.js',
   './js/audio.js',
+  './js/haptics.js',
   './js/app.js',
   './js/pwa.js',
   './assets/samples/manifest.js',
@@ -47,13 +48,40 @@ var PRECACHE = BASE_PRECACHE.map(function (url) {
 });
 
 self.addEventListener('install', function (event) {
-  event.waitUntil(
-    caches.open(CACHE_VERSION).then(function (cache) {
-      return cache.addAll(PRECACHE);
-    }).then(function () {
-      return self.skipWaiting();
-    })
-  );
+  event.waitUntil((async function () {
+    var cache = await caches.open(CACHE_VERSION);
+    /* 逐项预缓存（6 路并发 + 失败重试一次），任何单项失败都不会拖垮整个安装，
+       失败项写入 __precache_failed.txt 方便诊断。 */
+    var queue = PRECACHE.slice();
+    var failed = [];
+    async function worker() {
+      while (queue.length) {
+        var url = queue.shift();
+        var ok = false;
+        for (var attempt = 0; attempt < 2 && !ok; attempt++) {
+          try {
+            var res = await fetch(new Request(url, { cache: 'reload' }));
+            if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'none'));
+            await cache.put(url, res);
+            ok = true;
+          } catch (err) {
+            if (attempt === 1) failed.push(url + ' :: ' + (err && err.message ? err.message : String(err)));
+          }
+        }
+      }
+    }
+    var workers = [];
+    for (var i = 0; i < 6; i++) workers.push(worker());
+    await Promise.all(workers);
+    if (failed.length) {
+      try {
+        await cache.put(new Request('./__precache_failed.txt'), new Response(failed.join('\n'), {
+          headers: { 'content-type': 'text/plain; charset=utf-8' }
+        }));
+      } catch (e) { /* ignore */ }
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', function (event) {

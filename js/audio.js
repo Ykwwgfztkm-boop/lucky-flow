@@ -18,8 +18,8 @@
      ------------------------------------------------------------ */
   var STORAGE_KEY = 'luckyflow.sound';
   var MAX_LOG = 200;
-  var MASTER_ON = 0.9;
-  var OUTPUT_LEVEL = 0.55;
+  var MASTER_ON = 1.0;
+  var OUTPUT_LEVEL = 0.95;
   var NOISE_SECONDS = 1;
   var PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0];
   var TICK_PAN_AMOUNT = 0.18;
@@ -32,6 +32,7 @@
   var stateTouched = false;
   var inited = false;
   var visBound = false;
+  var pageshowBound = false;
 
   var log = [];
   var ctx = null;
@@ -40,6 +41,8 @@
   var output = null;
   var noiseBuf = null;
   var hold = false;            // true between stopAll() and the next unlock()/visible
+  var lastGestureAt = -1e9;    // 最近一次用户手势里调用 unlock() 的时间（用于刚解锁时的短窗口排音）
+  var audioSessionTouched = false;
   var spin = null;             // active whoosh state (one per spin)
   var tickFlip = 1;            // alternates tick stereo pan ±0.18
   var activeSources = new Set();
@@ -227,9 +230,63 @@
     buildNoiseBuffer();
   }
 
+  /* iOS 音频会话（Safari 16.4+）：WebAudio 默认跟随静音拨片；设为 playback 后即使
+     静音拨片打开也能出声（与视频/音乐 App 行为一致）。不支持的浏览器直接跳过。
+     iOS 26.x 曾有 GPU 进程重启后音频会话卡在 ambient 的问题：先切到 ambient 再切回
+     playback（cycle=true）可以强制刷新，用于 pageshow / 回到前台时恢复。 */
+  function configureAudioSession(cycle) {
+    try {
+      var nav = win.navigator;
+      if (!nav || !nav.audioSession) return false;
+      var sess = nav.audioSession;
+      if (cycle) {
+        try { sess.type = 'ambient'; } catch (e1) { /* noop */ }
+      }
+      if (sess.type !== 'playback') sess.type = 'playback';
+      audioSessionTouched = true;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setSessionAmbient() {
+    try {
+      var nav = win.navigator;
+      if (nav && nav.audioSession) nav.audioSession.type = 'ambient';
+    } catch (e) { /* noop */ }
+  }
+
+  /* iOS 解锁 WebAudio 的关键一步：在用户手势里播放一个 1 帧的静音 buffer，
+     让音频硬件真正被“打开”；之后 ctx.resume() 才会稳定生效。 */
+  function primeAudio() {
+    if (!ctx) return;
+    try {
+      var sr = Math.max(8000, num(ctx.sampleRate, 44100));
+      var buf = ctx.createBuffer(1, 1, sr);
+      var s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch (e) { /* noop */ }
+  }
+
   function canPlay() {
     try {
-      return !!(ctx && master && enabled && !hold && ctx.state === 'running');
+      if (!ctx || !master || !enabled || hold) return false;
+      if (ctx.state === 'running') return true;
+      /* 刚在用户手势里解锁、resume() 还没完成的那几百毫秒里，允许先把声音排进冻结的时间线，
+         等上下文一转到 running 就会按原定时间播放（尤其 iOS 上“点抽取”同一次点击的 whoosh）。 */
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        if (nowMs() - lastGestureAt < 700) {
+          try {
+            var p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          } catch (e) { /* noop */ }
+          return true;
+        }
+      }
+      return false;
     } catch (e) {
       return false;
     }
@@ -272,8 +329,8 @@
   }
 
   function restoreFromHold() {
-    if (!hold) return;
     hold = false;
+    configureAudioSession(true);
     if (!ctx) return;
     try {
       if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
@@ -288,6 +345,7 @@
     if (!stateTouched) enabled = readEnabled();
     if (inited) return;
     inited = true;
+    configureAudioSession();
     try {
       var doc = win.document;
       if (doc && typeof doc.addEventListener === 'function' && !visBound) {
@@ -296,10 +354,18 @@
           try {
             if (doc.hidden) {
               if (!hold) doStopAll();
+              setSessionAmbient();
             } else {
               restoreFromHold();
             }
           } catch (e) {}
+        });
+      }
+      /* iOS 从后台/缓存恢复页面时，重新声明一次 playback 音频会话 */
+      if (win && typeof win.addEventListener === 'function' && !pageshowBound) {
+        pageshowBound = true;
+        win.addEventListener('pageshow', function () {
+          try { configureAudioSession(true); } catch (e) {}
         });
       }
     } catch (e) {}
@@ -309,6 +375,8 @@
     pushLog('unlock', {});
     var wasHold = hold;
     hold = false;
+    lastGestureAt = nowMs();
+    configureAudioSession();
     try {
       if (ctx && ctx.state === 'closed') resetCtxRefs();
       if (!ctx) {
@@ -328,6 +396,9 @@
         rampMaster(enabled ? MASTER_ON : 0, 0.03);
       }
 
+      /* 在用户手势的同一个调用栈里先播一个静音 buffer（iOS Safari / 主屏幕 App 必需） */
+      primeAudio();
+
       var p = null;
       try {
         if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
@@ -337,13 +408,44 @@
 
       if (p && typeof p.then === 'function') {
         return Promise.resolve(p).then(function () {
-          try { return !!(ctx && ctx.state === 'running'); } catch (e4) { return false; }
+          try {
+            if (ctx && ctx.state === 'running') primeAudio();
+            return !!(ctx && ctx.state === 'running');
+          } catch (e4) { return false; }
         }, function () { return false; });
       }
       return Promise.resolve(!!ctx && ctx.state === 'running');
     } catch (e) {
       return Promise.resolve(false);
     }
+  }
+
+  function getDiagnostics() {
+    var d = {
+      hasContext: !!ctx,
+      state: null,
+      sampleRate: null,
+      enabled: !!enabled,
+      hold: !!hold,
+      master: null,
+      output: null,
+      audioSession: 'unsupported',
+      audioSessionTouched: !!audioSessionTouched,
+      userActivation: null,
+      canPlay: false,
+      lastLog: []
+    };
+    try { if (ctx) { d.state = ctx.state; d.sampleRate = ctx.sampleRate; } } catch (e) {}
+    try { if (master) d.master = Math.round(master.gain.value * 1000) / 1000; } catch (e) {}
+    try { if (output) d.output = Math.round(output.gain.value * 1000) / 1000; } catch (e) {}
+    try { if (win.navigator && win.navigator.audioSession) d.audioSession = String(win.navigator.audioSession.type); } catch (e) {}
+    try {
+      var ua = win.navigator && win.navigator.userActivation;
+      if (ua) d.userActivation = { active: !!ua.isActive, hasBeenActive: !!ua.hasBeenActive };
+    } catch (e) {}
+    try { d.canPlay = canPlay(); } catch (e) {}
+    try { d.lastLog = getAudioLog().slice(-8); } catch (e) {}
+    return d;
   }
 
   function doStopAll() {
@@ -567,7 +669,7 @@
 
     var t0 = ctx.currentTime;
     var f = 1350 + 32 * Math.min(speed, 24) + 40 * frac;
-    var peak = (0.05 + 0.006 * Math.min(speed, 20)) * (strong ? 1.25 : 1);
+    var peak = (0.065 + 0.006 * Math.min(speed, 20)) * (strong ? 1.25 : 1);
 
     var c = newCue();
     var env = mkGain(c, 0);
@@ -795,9 +897,9 @@
       startSrc(c, v, startT, startT + attack + decay + 0.03);
     }
 
-    voice(t0, f, 0.14, 0.006, 0.62);              // note
-    voice(t0 + 0.055, f * 1.5, 0.14, 0.006, 0.48); // perfect fifth, +55ms
-    voice(t0, f * 2, 0.025, 0.006, 0.62);          // 2f shimmer
+    voice(t0, f, 0.19, 0.006, 0.62);              // note
+    voice(t0 + 0.055, f * 1.5, 0.19, 0.006, 0.48); // perfect fifth, +55ms
+    voice(t0, f * 2, 0.035, 0.006, 0.62);          // 2f shimmer
   }
 
   /* ------------------------------------------------------------
@@ -821,8 +923,8 @@
       o.frequency.exponentialRampToValueAtTime(990 * pitch, t0 + 0.07);
       // attack 3ms → hold through the upward chirp → 90ms exponential decay
       g.gain.setValueAtTime(0.00001, t0);
-      g.gain.linearRampToValueAtTime(0.08, t0 + 0.003);
-      g.gain.setValueAtTime(0.08, t0 + 0.055);
+      g.gain.linearRampToValueAtTime(0.105, t0 + 0.003);
+      g.gain.setValueAtTime(0.105, t0 + 0.055);
       g.gain.exponentialRampToValueAtTime(0.00008, t0 + 0.145);
     } catch (e) {}
     startSrc(c, o, t0, t0 + 0.18);
@@ -834,7 +936,7 @@
       nz.connect(bp);
       bp.connect(ng);
       connectOut(c, ng, 0);
-      expEnv(ng.gain, t0, 0.045, 0.001, 0.012, 0.001);
+      expEnv(ng.gain, t0, 0.055, 0.001, 0.012, 0.001);
       startSrc(c, nz, t0, t0 + 0.036, Math.random() * 0.5);
     }
   }
@@ -859,8 +961,8 @@
       g.connect(lp);
       try {
         g.gain.setValueAtTime(0.00001, t);
-        g.gain.linearRampToValueAtTime(0.07, t + 0.008);
-        g.gain.setValueAtTime(0.07, t + 0.054);
+        g.gain.linearRampToValueAtTime(0.09, t + 0.008);
+        g.gain.setValueAtTime(0.09, t + 0.054);
         g.gain.linearRampToValueAtTime(0.00001, t + 0.07);
       } catch (e) {}
       startSrc(c, o1, t, t + 0.10);
@@ -882,25 +984,25 @@
     var g1 = mkGain(c, 0);
     o1.connect(g1);
     connectOut(c, g1, 0);
-    expEnv(g1.gain, t0, 0.05, 0.002, 0.05, 0.001);
+    expEnv(g1.gain, t0, 0.065, 0.002, 0.05, 0.001);
     startSrc(c, o1, t0, t0 + 0.085);
     // 900Hz short blip
     var o2 = osc(c, 'sine', 900);
     var g2 = mkGain(c, 0);
     o2.connect(g2);
     connectOut(c, g2, 0);
-    expEnv(g2.gain, t0, 0.028, 0.0012, 0.022, 0.001);
+    expEnv(g2.gain, t0, 0.036, 0.0012, 0.022, 0.001);
     startSrc(c, o2, t0, t0 + 0.055);
   }
 
   function uiNav(dir) {
     var right = !(dir === -1 || dir === '-1' || dir === 'prev' || dir === 'left' || dir === 'l');
-    blip(right ? 1100 : 980, 0.035, 0.001, 0.022);
+    blip(right ? 1100 : 980, 0.046, 0.001, 0.022);
   }
 
   function uiSnap(strength) {
     var s = clamp(num(strength, 0.5), 0, 1);
-    var gain = 0.03 + 0.04 * s;
+    var gain = 0.04 + 0.05 * s;
     var t0 = ctx.currentTime;
     var c = newCue();
     var o = osc(c, 'sine', 320);
@@ -935,8 +1037,8 @@
       o.frequency.setValueAtTime(f0, t0);
       o.frequency.exponentialRampToValueAtTime(f1, t0 + 0.07);
       g.gain.setValueAtTime(0.00001, t0);
-      g.gain.linearRampToValueAtTime(0.05, t0 + 0.002);
-      g.gain.setValueAtTime(0.05, t0 + 0.05);
+      g.gain.linearRampToValueAtTime(0.065, t0 + 0.002);
+      g.gain.setValueAtTime(0.065, t0 + 0.05);
       g.gain.linearRampToValueAtTime(0.00001, t0 + 0.085);
     } catch (e) {}
     startSrc(c, o, t0, t0 + 0.11);
@@ -1244,7 +1346,8 @@
     collect: collect,
     error: error,
     stopAll: stopAll,
-    getAudioLog: getAudioLog
+    getAudioLog: getAudioLog,
+    getDiagnostics: getDiagnostics
   };
 
   try {
