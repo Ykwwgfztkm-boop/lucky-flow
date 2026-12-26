@@ -2462,6 +2462,27 @@ html[data-safe-fallback="true"] .toast-region {
   top: calc(52px + var(--chrome-h) + 10px);
 }
 
+/* 体感翻看：手机专属按钮（桌面/触控板设备不显示）；开启时用暖琥珀高亮 */
+@media (hover: hover) and (pointer: fine) {
+  #btnTilt { display: none; }
+}
+#btnTilt[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+#btnTilt[aria-pressed="true"]:active {
+  background: var(--accent-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  #btnTilt[aria-pressed="true"]:hover { background: var(--accent-soft); }
+}
+@media (max-width: 359px) {
+  /* 320px 小屏：头部三个动作按钮时收起图片库数字徽标，保证品牌胶囊 + 按钮不拥挤 */
+  .header-actions .library-count { display: none; }
+  #btnLibrary { padding: 0 10px; }
+}
+
 /* 手机横屏且高度很矮时：空间不够排下卡片与控制栏，提示转回竖屏（仅触屏设备，桌面矮窗口不受影响） */
 .rotate-hint { display: none; }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {

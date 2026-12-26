@@ -23,7 +23,9 @@
       libraryCountMax: '99+',
       soundOn: '音效',
       soundOff: '静音',
-      soundAria: '音效'
+      soundAria: '音效',
+      tilt: '体感',
+      tiltAria: '体感翻看'
     },
 
     stage: { aria: '幸运封面轮播，共 {n} 张照片' },
@@ -57,7 +59,8 @@
     hint: {
       desktop: ['← → 翻看', '空格 抽取', '拖动 旋转', '点击 跳过'],
       compact: ['← → 翻看', '空格 抽取'],
-      mobile: '左右滑动翻看'
+      mobile: '左右滑动翻看',
+      mobileTilt: '左右倾斜手机翻看'
     },
 
     onboarding: {
@@ -137,6 +140,11 @@
       bootError: '图片没加载出来，先试着恢复示例图片吧。',
       drawEmpty: '图片库是空的，先添加照片吧',
       drawNone: '图片都被移走了，先去图片库加几张吧',
+      tiltOn: '体感翻看已开启，左右倾斜手机',
+      tiltOff: '体感翻看已关闭',
+      tiltDenied: '没有获得体感权限，可在系统设置里允许「动作与方向访问」后再试',
+      tiltNoSensor: '没有检测到陀螺仪，试试左右滑动翻看',
+      tiltUnsupported: '这台设备不支持体感翻看，试试左右滑动翻看',
       undo: '撤销',
       undoRemoveAria: '撤销移除',
       undoClearAria: '撤销清空'
@@ -326,6 +334,7 @@
     d.btnLibrary = $('btnLibrary');
     d.libraryCount = $('libraryCount');
     d.btnSound = $('btnSound');
+    d.btnTilt = $('btnTilt');
     // 若 index 使用 label-on / label-off 两段式（CSS 按 aria-pressed 切换），则不要改写文字。
     d.soundLabel = null;
     if (d.btnSound && !d.btnSound.querySelector('.pill-btn__label-on') && !d.btnSound.querySelector('.pill-btn__label-off')) {
@@ -467,6 +476,24 @@
   var landing = null;        // { tMs, j, index, photoId, token, reduced, pulse, skipped, phase, ... }
   var draw = null;           // { C, K, effective, picks, j, done, skipped, cancelled, startedAt }
   var wheel = { active: false, lastEventAt: 0, samples: [] };
+
+  /* 体感翻看（手机左右倾斜）：滚动速度与倾斜角度成正比。
+   * dead 死区；maxAngle 达到最大速度的角度；maxSpeed 卡片/秒；smooth 低通平滑；stopDelay 停止倾斜后多久吸附 */
+  var TILT = { dead: 3, maxAngle: 28, maxSpeed: 6, smooth: 0.22, stopDelay: 180 };
+  var tiltSupported = (typeof window !== 'undefined') && ('DeviceOrientationEvent' in window);
+  var tilt = {
+    enabled: false,
+    hasBaseline: false,
+    baseline: 0,
+    raw: 0,
+    angle: 0,
+    seen: false,
+    moving: false,
+    stopAt: Infinity,
+    lastEventAt: 0,
+    probeTimer: 0,
+    permission: 'unknown'
+  };
   var drag = null;           // 指针拖拽状态
   var lastDragEndPerf = -1e9;
   var hoveredEls = [];
@@ -3891,6 +3918,7 @@
     try { fv = !!(ae && ae.matches && ae.matches(':focus-visible')); } catch (e) { fv = false; }
     if (fv && ae && ((dom.stage && dom.stage.contains(ae)) || (dom.dock && dom.dock.contains(ae)))) return true;
     if (state.sheetOpen) return true;
+    if (tilt.enabled) return true; /* 体感翻看开启时由倾斜控制，自动轮播暂停 */
     if (document.hidden) return true;
     if (state.photos.length < 2) return true;
     if (state.reducedMotion) return true;
@@ -3963,6 +3991,180 @@
     }
     wheel.samples = [];
     releaseToSnap(v, 'wheel');
+  }
+
+  /* ==========================================================================
+   * 15.5 体感翻看（手机左右倾斜 → 轮播滚动，速度与倾斜角度成正比）
+   * ========================================================================== */
+  function syncTiltButton() {
+    if (dom.btnTilt) {
+      dom.btnTilt.setAttribute('aria-pressed', tilt.enabled ? 'true' : 'false');
+      dom.btnTilt.dataset.state = tilt.enabled ? 'on' : 'off';
+    }
+    if (dom.body) dom.body.dataset.tilt = tilt.enabled ? 'on' : 'off';
+    try {
+      var mobileHintText = dom.hintBar ? dom.hintBar.querySelector('.hint-bar__item--mobile span') : null;
+      if (mobileHintText) mobileHintText.textContent = tilt.enabled ? COPY.hint.mobileTilt : COPY.hint.mobile;
+    } catch (e) { /* noop */ }
+  }
+
+  function onDeviceOrientation(e) {
+    if (!tilt.enabled || !e) return;
+    if (typeof e.gamma !== 'number' || !isFinite(e.gamma)) return;
+    var orient = 0;
+    try {
+      orient = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+        ? window.screen.orientation.angle : (window.orientation || 0);
+    } catch (err) { orient = 0; }
+    var raw = e.gamma;
+    if (orient === 90 || orient === -270) {
+      raw = (typeof e.beta === 'number' && isFinite(e.beta)) ? -e.beta : e.gamma;
+    } else if (orient === -90 || orient === 270) {
+      raw = (typeof e.beta === 'number' && isFinite(e.beta)) ? e.beta : e.gamma;
+    }
+    /* 横屏时界面由「请竖屏使用」接管，不允许体感滚动 */
+    if (orient === 90 || orient === -90 || orient === 270 || orient === -270) raw = 0;
+    tilt.seen = true;
+    tilt.lastEventAt = Date.now();
+    if (!tilt.hasBaseline) {
+      tilt.baseline = raw;
+      tilt.hasBaseline = true;
+      tilt.raw = 0;
+      tilt.angle = 0;
+      return;
+    }
+    var rel = raw - tilt.baseline;
+    if (rel > 90) rel = 90;
+    else if (rel < -90) rel = -90;
+    tilt.raw = rel;
+    tilt.angle += (rel - tilt.angle) * TILT.smooth;
+  }
+
+  /* 倾斜角度 → 滚动速度（卡片/秒）：过死区后线性，超过最大角度封顶 */
+  function tiltVelocity() {
+    if (!tilt.enabled) return 0;
+    if (state.sheetOpen || state.dropActive || document.hidden) return 0;
+    if (state.photos.length < 2) return 0;
+    var a = tilt.angle;
+    var abs = Math.abs(a);
+    if (abs <= TILT.dead) return 0;
+    var norm = clamp((abs - TILT.dead) / (TILT.maxAngle - TILT.dead), 0, 1);
+    return (a > 0 ? 1 : -1) * norm * TILT.maxSpeed;
+  }
+
+  function tickTilt(dt) {
+    if (!tilt.enabled) return;
+    if (state.state !== 'idle' || wheel.active) return;
+    if (state.sheetOpen || state.dropActive || document.hidden) return;
+    if (state.photos.length < 2) return;
+    var v = tiltVelocity();
+    if (Math.abs(v) > 0.02) {
+      pos += v * dt;
+      frameSpeed = v;
+      tilt.moving = true;
+      tilt.stopAt = Infinity;
+      centerAnnounceAt = Infinity; /* 倾斜滚动过程中不播报中间卡，落定后再播 */
+    } else if (tilt.moving) {
+      if (tilt.stopAt === Infinity) tilt.stopAt = clock + TILT.stopDelay;
+      if (clock >= tilt.stopAt) {
+        tilt.moving = false;
+        tilt.stopAt = Infinity;
+        if (Math.abs(pos - Math.round(pos)) > 0.0005) {
+          /* 停下来后像松手一样吸附到最近的整数卡（带一点回弹） */
+          releaseToSnap(0, 'tilt');
+        } else {
+          pos = Math.round(pos);
+          syncAmbientAtSettle();
+          debounceCenterAnnounce();
+        }
+      }
+    }
+  }
+
+  function enableTilt() {
+    if (!tiltSupported) {
+      showToast({ text: COPY.toast.tiltUnsupported, variant: 'error' });
+      return false;
+    }
+    if (tilt.enabled) return true;
+    tilt.enabled = true;
+    tilt.hasBaseline = false;
+    tilt.baseline = 0;
+    tilt.raw = 0;
+    tilt.angle = 0;
+    tilt.seen = false;
+    tilt.moving = false;
+    tilt.stopAt = Infinity;
+    tilt.permission = 'granted';
+    window.addEventListener('deviceorientation', onDeviceOrientation, true);
+    syncTiltButton();
+    clearWheel();
+    if (state.state === 'autoAdvance') {
+      autoAdvance = null;
+      pos = Math.round(pos);
+      setState('idle');
+      layoutPool();
+      syncAmbientAtSettle();
+    }
+    idleNextAt = Infinity;
+    showToast({ text: COPY.toast.tiltOn, variant: 'info' });
+    if (tilt.probeTimer) clearTimeout(tilt.probeTimer);
+    /* 有些设备/浏览器没有陀螺仪：1.6 秒收不到有效事件就自动关掉并提示 */
+    tilt.probeTimer = setTimeout(function () {
+      tilt.probeTimer = 0;
+      if (tilt.enabled && !tilt.seen) {
+        disableTilt(false);
+        showToast({ text: COPY.toast.tiltNoSensor, variant: 'error' });
+      }
+    }, 1600);
+    return true;
+  }
+
+  function disableTilt(showNotice) {
+    if (!tilt.enabled) return;
+    tilt.enabled = false;
+    tilt.moving = false;
+    tilt.stopAt = Infinity;
+    if (tilt.probeTimer) { clearTimeout(tilt.probeTimer); tilt.probeTimer = 0; }
+    window.removeEventListener('deviceorientation', onDeviceOrientation, true);
+    syncTiltButton();
+    if (state.state === 'idle') {
+      if (Math.abs(pos - Math.round(pos)) > 0.0005) {
+        pos = Math.round(pos);
+        layoutPool();
+        syncAmbientAtSettle();
+        debounceCenterAnnounce();
+      }
+      scheduleIdleAfterUser();
+    }
+    if (showNotice) showToast({ text: COPY.toast.tiltOff, variant: 'info' });
+  }
+
+  function requestTiltToggle() {
+    unlockAudio();
+    if (tilt.enabled) { disableTilt(true); return; }
+    if (!tiltSupported) {
+      showToast({ text: COPY.toast.tiltUnsupported, variant: 'error' });
+      return;
+    }
+    var DOE = window.DeviceOrientationEvent;
+    var finish = function (ok) {
+      if (ok) { enableTilt(); return; }
+      tilt.permission = 'denied';
+      showToast({ text: COPY.toast.tiltDenied, variant: 'error' });
+    };
+    /* iOS 13+ Safari / 主屏幕 App：必须在用户点击手势里申请权限 */
+    if (DOE && typeof DOE.requestPermission === 'function') {
+      var p;
+      try { p = DOE.requestPermission(); } catch (e) { finish(false); return; }
+      if (p && typeof p.then === 'function') {
+        p.then(function (res) { finish(res === 'granted'); }).catch(function () { finish(false); });
+      } else {
+        finish(p === 'granted');
+      }
+    } else {
+      enableTilt();
+    }
   }
 
   /* ==========================================================================
@@ -5051,6 +5253,7 @@
     var st = state.state;
     if (st === 'idle') {
       tickWheel();
+      tickTilt(dt);
       tickIdle();
     } else if (st === 'autoAdvance') {
       tickAuto(dt);
@@ -5090,6 +5293,9 @@
     }
     if (dom.btnSound) {
       dom.btnSound.addEventListener('click', function (e) { e.preventDefault(); unlockAudio(); toggleSound(); });
+    }
+    if (dom.btnTilt) {
+      dom.btnTilt.addEventListener('click', function (e) { e.preventDefault(); requestTiltToggle(); });
     }
 
     if (dom.stage) {
@@ -5435,6 +5641,13 @@
       dropActive: state.dropActive,
       processing: state.processing,
       soundOn: state.soundOn,
+      tilt: {
+        enabled: !!tilt.enabled,
+        supported: !!tiltSupported,
+        angle: Math.round(tilt.angle * 100) / 100,
+        velocity: Math.round(tiltVelocity() * 1000) / 1000,
+        seen: !!tilt.seen
+      },
       spin: snapshotSpin(),
       draw: draw ? {
         count: draw.C,
@@ -5495,6 +5708,11 @@
     setNoRepeat: function (on) { return setNoRepeat(on, { user: false }); },
     setSound: function (on) { return setSoundEnabled(!!on, true); },
     toggleSound: function () { return toggleSound(); },
+    toggleTilt: function () { requestTiltToggle(); },
+    setTiltEnabled: function (on) {
+      if (on) enableTilt(); else disableTilt(false);
+      return !!tilt.enabled;
+    },
     openLibrary: function () { openLibrary(); },
     closeLibrary: function () { closeSheet(); },
     clearTray: function () { doClearTray(); },

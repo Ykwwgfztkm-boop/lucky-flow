@@ -10,7 +10,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'lucky-flow-v6';
+var CACHE_VERSION = 'lucky-flow-v7';
 
 var BASE_PRECACHE = [
   './',

@@ -53,3 +53,12 @@
 - **iOS 冷启动画面**：为常见 iPhone 竖屏尺寸生成 6 张深色启动图（`assets/icons/splash/`）并在 `index.html` 中按设备尺寸声明，避免桌面图标启动时闪白屏。
 - **Service Worker v6**：预缓存 URL 带 `?lf=<版本>` 绕过 HTTP 缓存、读取用 `ignoreSearch`；导航请求 `no-cache` 联网优先；新版本接管时旧页面自动刷新一次（首次安装不刷新）。实测安装后 34 项齐全、重载受控、断网刷新完整可用。
 - **说明更新**：README 与展示页注明「第一次从桌面图标打开需要联网一次，之后离线可用」以及 iOS 26「作为网页 App 打开」开关位置。
+
+## 体感翻看（手机左右倾斜滚动）
+
+- **入口**：`#headerActions` 新增 `#btnTilt`（`aria-pressed` / `data-tilt` 状态，数据测试钩子 `data-testid="tilt-toggle"`）；手机头部动作胶囊变为「图片库 · 体感 · 音效」三个 44px 图标，320px 小屏自动收起图片库数字徽标避免拥挤；桌面/触控板设备通过 `@media (hover: hover) and (pointer: fine)` 自动隐藏。开启态为暖琥珀高亮。
+- **交互**：`js/app.js` 新增第 15.5 节「体感翻看」。监听 `deviceorientation` 的 `gamma`（左右倾斜角），首个有效事件作为水平基准（自动校准），低通平滑后按 `速度 = clamp((|角度| − 3°) / (28° − 3°), 0, 1) × 6 张/秒` 映射：3° 死区内不滚动，超过后线性变速，28° 及以上封顶 6 卡/秒；向左倾为负（往回翻），向右倾为正（往后翻）。
+- **衔接状态机**：`tickFrame` 在 idle 分支新增 `tickTilt(dt)`，按帧累计 `pos += v × dt`，实时重排卡片；不改变环境背景（落定才更新）。回正/停止倾斜 180ms 后调用 `releaseToSnap(0, 'tilt')` 用既有弹簧吸附到最近整数卡；开启期间 `isIdlePaused()` 返回 true 暂停自动轮播；抽取/拖拽/图片库打开/横屏提示/切后台时自动让位，结束后恢复。
+- **权限与降级**：`requestTiltToggle()` 在点击手势内调用 iOS 13+ 的 `DeviceOrientationEvent.requestPermission()`；拒绝时提示去「设置 → Safari → 动作与方向访问」开启；开启后 1.6 秒内没收到有效陀螺仪事件会提示「没有检测到陀螺仪」并自动关闭；不支持 `DeviceOrientationEvent` 的设备给出提示。
+- **文案与提示**：`COPY.toast.tiltOn / tiltOff / tiltDenied / tiltNoSensor / tiltUnsupported`；开启后手机滑动提示胶囊变为「左右倾斜手机翻看」；`__lucky.getState().tilt` 暴露 enabled/supported/angle/velocity/seen；`__lucky.toggleTilt() / setTiltEnabled()` 供测试。
+- **实测**（iPhone UA 合成传感器事件）：基准 8° 时，倾斜 +20° 实测 4.05 卡/秒（公式 4.08），+8° 实测 1.19 卡/秒（公式 1.20），两者比值 0.294 与理论一致；左倾 −20° 为 −4.07 卡/秒；回正后自动吸附到整数位置（pos 8，整数）；关闭后提示文案恢复「左右滑动翻看」；未收到传感器事件时 1.6 秒自动关闭并提示；权限拒绝/允许两条路径、320px 布局均通过，控制台 0 报错。Service Worker 缓存版本升至 `lucky-flow-v7`。
