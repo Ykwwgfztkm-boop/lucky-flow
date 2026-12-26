@@ -1,0 +1,1382 @@
+/* ==========================================================================
+   Lucky Flow · 幸运封面 - css/liquid-glass.css
+   --------------------------------------------------------------------------
+   Material layer only: design tokens (§2), Liquid Glass "liquid-glass-web-approx"
+   base + four weights + crystal controls + card frame/reflection + halo +
+   ambient/vignette/grain (§3.1-§3.8), preference fallbacks (§3.9),
+   global focus ring, and base resets.
+
+   Source of truth: docs/DESIGN.md v1.0.
+   Layout, component dimensions, sheet/toast/tray/dock internals and motion
+   classes live in css/app.css. Do not add backdrop-filter to cards or to
+   controls inside glass (glass budget: brand + header actions + dock + tray).
+
+   Browser notes:
+   - backdrop-filter is always emitted with its -webkit- prefix first.
+   - 100dvh (Safari 15.4+, Chrome 108+, Firefox 101+) is used by the fixed
+     layout shells in css/app.css (#app, sheet). This file only guarantees the
+     base canvas (html/body) fills the viewport; `height: 100%` is the fallback.
+   - prefers-reduced-transparency is not supported in Safari/Firefox; app.js
+     mirrors it (and the in-app toggle) onto html[data-solid="true"], which is
+     styled here as well.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Registered custom properties (CSS Properties and Values API, §9.1)
+   - --mx / --my: pointer sheen coordinates written by app.js onto .glass
+     (and reset to 50% / 8%). `inherits: true` so the ::after pseudo-element
+     that paints the specular highlight receives them from the glass element.
+   - --refl-opacity: set on .cf-card, read by .cf-card__reflection.
+   - --photo-ambient: dominant photo colour (hex) written by app.js onto
+     document.documentElement at settle; inherited by .ambient__glow and
+     transitioned on :root so the warm glow crossfades with the backdrop.
+   Browsers without @property ignore this block; the var(--mx, 50%) fallbacks
+   below keep the sheen at its top-centre default, and --photo-ambient falls
+   back to the :root token / rgb(var(--photo-rgb)).
+   -------------------------------------------------------------------------- */
+@property --mx {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 10%;
+}
+@property --refl-opacity {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --photo-ambient {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #FFBE6E;
+}
+
+/* ============================================================
+   Lucky Flow · Design Tokens v1.0（深色，Liquid Glass 方向）
+   ============================================================ */
+:root {
+  color-scheme: dark;
+  /* Registered --photo-ambient fades when app.js swaps the active photo. */
+  transition: --photo-ambient var(--dur-ambient) cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 1. Canvas 画布 */
+  --canvas-0: #050608;
+  --canvas-1: #0A0C10;
+  --canvas-2: #11141A;
+  --canvas-3: #181C24;
+  --canvas-4: #222732;
+  --scrim: rgba(3, 4, 6, 0.62);
+  --scrim-strong: rgba(2, 3, 5, 0.74);
+
+  /* 2. 文字 */
+  --text-primary: #F5F5F7;
+  --text-secondary: #B4B9C4;
+  --text-tertiary: #8A909E;
+  --text-disabled: rgba(245, 245, 247, 0.30);
+  --text-on-accent: #1C1304;
+  --text-on-light: #101216;
+
+  /* 3. 发丝线 */
+  --hairline-soft: rgba(255, 255, 255, 0.06);
+  --hairline: rgba(255, 255, 255, 0.10);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --hairline-top: rgba(255, 255, 255, 0.34);
+  --hairline-dark: rgba(0, 0, 0, 0.48);
+
+  /* 4. 品牌色（固定） */
+  --accent: #FFC66D;
+  --accent-hi: #FFD892;
+  --accent-mid: #FFC26A;
+  --accent-lo: #F0A248;
+  --accent-ink: #1C1304;
+  --accent-soft: rgba(255, 198, 109, 0.16);
+  --accent-line: rgba(255, 198, 109, 0.42);
+  --accent-glow: rgba(255, 176, 72, 0.52);
+  --focus: #86BDFF;
+  --focus-halo: rgba(134, 189, 255, 0.30);
+  --danger: #FF7A7A;
+  --danger-soft: rgba(255, 122, 122, 0.18);
+
+  /* 5. 照片动态色（JS 写入；默认=暖琥珀） */
+  --photo-rgb: 255 190 110;
+  --photo-accent: #FFC66D;
+  --photo-ambient: #FFBE6E;
+
+  /* 6. 玻璃 tint（四种重量） */
+  --glass-chrome-top: rgba(34, 37, 46, 0.46);
+  --glass-chrome-bot: rgba(17, 19, 26, 0.52);
+  --glass-dock-top: rgba(24, 27, 35, 0.60);
+  --glass-dock-bot: rgba(10, 12, 17, 0.68);
+  --glass-sheet-top: rgba(18, 20, 27, 0.86);
+  --glass-sheet-bot: rgba(8, 10, 14, 0.92);
+  --glass-solid-fill: rgba(255, 255, 255, 0.07);
+  --glass-solid-fill-hover: rgba(255, 255, 255, 0.12);
+  --glass-well: rgba(0, 0, 0, 0.42);
+  --glass-blur-chrome: blur(20px) saturate(170%) brightness(1.08);
+  --glass-blur-dock: blur(28px) saturate(180%) brightness(1.06);
+  --glass-blur-sheet: blur(36px) saturate(160%) brightness(0.98);
+
+  /* 7. 圆角 */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-chip: 14px;
+  --r-md: 18px;
+  --r-lg: 24px;
+  --r-card: 30px;      /* 移动 24px */
+  --r-xl: 32px;
+  --r-sheet: 36px;     /* 移动底部抽屉 28px */
+  --r-pill: 999px;
+  --r-full: 50%;
+
+  /* 8. 间距（4px 基准） */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* 9. 字体与字阶 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
+    "PingFang SC", system-ui, sans-serif;
+  --text-display: clamp(2.25rem, 1.4rem + 3vw, 3.5rem); /* 36 → 56，仅空态大标题 */
+  --text-brand: 1.3125rem;   /* 21px */
+  --text-title: 1.0625rem;   /* 17px */
+  --text-body: 0.9375rem;    /* 15px */
+  --text-control: 0.9375rem; /* 15px */
+  --text-caption: 0.75rem;   /* 12px */
+  --text-eyebrow: 0.6875rem; /* 11px */
+  --text-numeral: 0.9375rem; /* 15px */
+  --track-display: -0.03em;
+  --track-brand: -0.022em;
+  --track-title: -0.012em;
+  --track-body: -0.004em;
+  --track-caption: 0.006em;
+  --track-eyebrow: 0.09em;
+  --leading-display: 1.04;
+  --leading-brand: 1.12;
+  --leading-title: 1.3;
+  --leading-body: 1.5;
+
+  /* 10. 阴影（中性黑，大 blur、负 spread、低 alpha） */
+  --shadow-chrome: 0 10px 30px -10px rgba(0, 0, 0, 0.60), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-dock: 0 28px 64px -20px rgba(0, 0, 0, 0.75), 0 10px 24px -10px rgba(0, 0, 0, 0.55);
+  --shadow-sheet: 0 48px 120px -28px rgba(0, 0, 0, 0.85), 0 12px 32px -12px rgba(0, 0, 0, 0.60);
+  --shadow-card: 0 40px 80px -24px rgba(0, 0, 0, 0.72), 0 14px 28px -12px rgba(0, 0, 0, 0.50);
+  --shadow-card-center: 0 48px 96px -24px rgba(0, 0, 0, 0.78), 0 18px 36px -14px rgba(0, 0, 0, 0.55);
+  --shadow-accent: 0 10px 30px -8px rgba(255, 168, 58, 0.52), 0 2px 6px rgba(0, 0, 0, 0.38);
+
+  /* 11. 布局尺寸 */
+  --card-size: clamp(220px, min(23.6vw, 38vh), 340px); /* 1440×900 → 340；≥900px 用此式 */
+  --card-top: 46%;        /* 轮播圆心 y 比例；<900px 为 44% */
+  --chrome-inset: 24px;   /* 桌面左右；移动 12px */
+  --chrome-top: 20px;     /* 移动 max(12px, safe-top) */
+  --chrome-h: 48px;       /* 移动 44px */
+  --dock-h: 68px;         /* 移动 126px */
+  --dock-inset: 24px;     /* 移动 12px */
+  --dock-gap: 10px;       /* dock 内边距 */
+  --tray-h: 60px;         /* 移动 56px */
+  --tray-gap: 12px;       /* 移动 10px */
+  --touch-min: 44px;
+
+  /* 12. 动效 Token */
+  --dur-instant: 100ms;
+  --dur-press: 140ms;
+  --dur-fast: 180ms;
+  --dur-ui: 220ms;
+  --dur-med: 320ms;
+  --dur-sheet: 420ms;
+  --dur-sheet-out: 260ms;
+  --dur-ambient: 900ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);          /* 进入 / 松开 / 落定 */
+  --ease-swift: cubic-bezier(0.22, 1, 0.36, 1);        /* 飞入托盘 / 扫光 */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);      /* 自动轮播前进 */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);       /* sheet 进入 / 分段滑块 */
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);        /* sheet 退出 */
+  --ease-hover: cubic-bezier(0.25, 0.1, 0.25, 1);      /* 颜色 / 透明度 / 淡出 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);    /* chip 弹出 / 开关顿点 */
+
+  /* 13. 层叠顺序（禁止 z-index: 9999 之类的魔法数） */
+  --z-backdrop: 0;
+  --z-stage: 10;
+  --z-hint: 20;
+  --z-tray: 40;
+  --z-dock: 45;
+  --z-chrome: 50;
+  --z-scrim: 70;
+  --z-sheet: 80;
+  --z-drop: 90;
+  --z-toast: 95;
+  --z-grain: 100;
+
+  /* 14. 胶片颗粒（静态内联 SVG，无外部文件；--grain-url 写在 :root 供 #grain 使用） */
+  --grain-url: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch' seed='7'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain-opacity: 0.055;
+}
+
+/* < 900px：移动几何档（与 §5 一致） */
+@media (max-width: 899px) {
+  :root {
+    --card-size: min(68vw, 300px);          /* 390 → 265.2 */
+    --card-top: 44%;
+    --chrome-inset: 12px;
+    --chrome-top: max(12px, env(safe-area-inset-top, 0px));
+    --chrome-h: 44px;
+    --dock-h: 126px;
+    --dock-inset: 12px;
+    --dock-gap: 10px;
+    --tray-h: 56px;
+    --tray-gap: 10px;
+    --r-card: 24px;
+    --r-sheet: 28px;
+    --text-brand: 1.1875rem;                /* 19px */
+    --grain-opacity: 0.045;
+  }
+}
+
+/* < 360px：小屏手机卡片档（§4.4 / §5.2；320×568 → 204.8px，封顶 248px） */
+@media (max-width: 359px) {
+  :root {
+    --card-size: min(64vw, 248px);
+  }
+}
+
+/* ==========================================================================
+   Base resets (material layer only - layout lives in css/app.css)
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  background: var(--canvas-0);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Single-screen, no-scroll canvas (§4). #app in css/app.css owns 100dvh;
+   these rules are the 100% / 100vh-compatible base. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas-0);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+img {
+  max-width: 100%;
+}
+
+/* The HTML `hidden` attribute must win over author display rules
+   (#emptyState, #sheetLibrary, #dropOverlay, #skipHint, .draw-btn__progress…).
+   #trayDock intentionally uses visibility/opacity, not `hidden`. */
+[hidden] {
+  display: none !important;
+}
+
+/* Screen-reader only (#a11yStatus, #a11yAlert) */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Global focus ring (§2) - two-colour ring: cool blue inner + near-black outer.
+   Never removed; upgraded to 3px in contrast mode and Highlight in forced-colors.
+   ========================================================================== */
+:where(button, [href], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(5, 6, 8, 0.85);
+}
+
+/* #stage is the focus host; the ring is drawn on the centre card's media. */
+.stage:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.stage:focus-visible .cf-card[data-center="true"] .cf-card__media {
+  outline: 2px solid var(--focus);
+  outline-offset: 6px;
+  box-shadow: 0 0 0 10px rgba(5, 6, 8, 0.85), var(--shadow-card-center);
+  /* Appear at once rather than easing in over the card's 420ms box-shadow transition. */
+  transition: none;
+}
+
+/* ==========================================================================
+   §3.2 Glass base - liquid-glass-web-approx
+   Layers: [element background] + [element box-shadow = outer + inner walls]
+           + ::before Fresnel rim + ::after pointer specular sheen
+   ========================================================================== */
+.glass {
+  position: relative;
+  border: 0;
+  color: var(--text-primary);
+  -webkit-backdrop-filter: var(--glass-blur, var(--glass-blur-chrome));
+  backdrop-filter: var(--glass-blur, var(--glass-blur-chrome));
+  box-shadow:
+    var(--glass-outer, var(--shadow-chrome)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 16px 26px -18px rgba(255, 255, 255, 0.24),
+    inset 0 -16px 24px -18px rgba(255, 255, 255, 0.16),
+    inset 12px 0 20px -18px rgba(255, 255, 255, 0.18),
+    inset -12px 0 20px -18px rgba(255, 255, 255, 0.18);
+  transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out),
+              background-color var(--dur-ui) var(--ease-out);
+}
+
+/* Fresnel 边缘光 + 极淡色散（1px 环，mask-composite 挖空） */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background:
+    var(--glass-rim,
+      linear-gradient(155deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.16) 24%,
+        rgba(255,255,255,0.05) 46%, rgba(255,255,255,0.10) 70%, rgba(255,255,255,0.34) 100%)),
+    linear-gradient(315deg, rgba(110,220,255,0.26) 0%, transparent 26%, transparent 74%, rgba(255,130,220,0.22) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* 指针镜面高光（默认停在顶部中央；--mx/--my 为百分比） */
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(130px 92px at var(--mx, 50%) var(--my, 10%), rgba(255, 255, 255, 0.24), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 36%);
+  transition: opacity 260ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass:hover::after,
+  .glass:focus-within::after,
+  .glass.is-sheen::after {
+    opacity: 1;
+  }
+}
+
+/* 绝对定位的装饰子元素请显式写 z-index: 2 */
+.glass > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ==========================================================================
+   §3.3 Four weights
+   ========================================================================== */
+
+/* 重量 1 · 顶部 Chrome 胶囊（品牌胶囊、右侧操作胶囊、toast） */
+.glass--pill {
+  --glass-blur: var(--glass-blur-chrome);
+  --glass-outer: var(--shadow-chrome);
+  border-radius: var(--r-pill);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 24%, rgba(255,255,255,0) 52%),
+    linear-gradient(180deg, var(--glass-chrome-top) 0%, var(--glass-chrome-bot) 100%);
+}
+
+/* 重量 2 · Dock / 托盘（同一种中厚玻璃） */
+.glass--dock,
+.glass--tray {
+  --glass-blur: var(--glass-blur-dock);
+  --glass-outer: var(--shadow-dock);
+  --glass-rim: linear-gradient(160deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.20) 20%,
+    rgba(255,255,255,0.05) 48%, rgba(255,255,255,0.10) 74%, rgba(255,255,255,0.42) 100%);
+  border-radius: var(--r-pill);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 20%, rgba(255,255,255,0) 46%),
+    linear-gradient(180deg, var(--glass-dock-top) 0%, var(--glass-dock-bot) 100%);
+  box-shadow:
+    var(--shadow-dock),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46), inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 22px 34px -24px rgba(255, 255, 255, 0.28), inset 0 -20px 28px -22px rgba(255, 255, 255, 0.22),
+    inset 14px 0 22px -20px rgba(255, 255, 255, 0.20), inset -14px 0 22px -20px rgba(255, 255, 255, 0.20);
+}
+
+/* 重量 3 · Sheet 面板（最厚：36px 模糊、压暗背景保可读、最深投影） */
+.glass--sheet {
+  --glass-blur: var(--glass-blur-sheet);
+  --glass-outer: var(--shadow-sheet);
+  --glass-rim: linear-gradient(160deg, rgba(255,255,255,0.56) 0%, rgba(255,255,255,0.12) 18%,
+    rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.08) 82%, rgba(255,255,255,0.26) 100%);
+  border-radius: var(--r-sheet);
+  background:
+    radial-gradient(120% 42% at 50% 0%, rgba(255, 255, 255, 0.035), transparent 62%),
+    linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0) 18%),
+    linear-gradient(180deg, var(--glass-sheet-top) 0%, var(--glass-sheet-bot) 100%);
+  box-shadow:
+    var(--shadow-sheet),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    inset 0 26px 40px -30px rgba(255, 255, 255, 0.16), inset 0 -26px 40px -30px rgba(255, 255, 255, 0.08);
+}
+
+/* 重量 1 变体 · 浮卡（仅用于 onboarding 气泡）：与 chrome 同 blur/tint/投影，但圆角 20px */
+.glass--card {
+  --glass-blur: var(--glass-blur-chrome);
+  --glass-outer: var(--shadow-chrome);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 24%, rgba(255,255,255,0) 52%),
+    linear-gradient(180deg, var(--glass-chrome-top) 0%, var(--glass-chrome-bot) 100%);
+}
+
+/* ==========================================================================
+   §3.4 Secondary controls inside glass - solid crystal / well fills only.
+   ZERO backdrop-filter here (the parent glass surface is the Backdrop Root).
+   ========================================================================== */
+
+/* Crystal 按钮：用于 header 操作胶囊内、sheet 工具栏、清空按钮等 */
+.lg-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color var(--dur-fast) var(--ease-hover), color var(--dur-fast) var(--ease-hover),
+              transform var(--dur-press) var(--ease-out), opacity var(--dur-fast) var(--ease-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lg-btn:hover {
+    background: rgba(255, 255, 255, 0.10);
+  }
+}
+
+.lg-btn:active {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* 实心次级按钮（sheet 工具栏、恢复、空态次按钮） */
+.btn-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 600 13px/1 var(--font-sans);
+  color: var(--text-primary);
+  cursor: pointer;
+  background: var(--glass-solid-fill);
+  box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background-color var(--dur-fast) var(--ease-hover), transform var(--dur-press) var(--ease-out),
+              color var(--dur-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-solid:hover {
+    background: var(--glass-solid-fill-hover);
+  }
+}
+
+.btn-solid:active {
+  transform: scale(0.95);
+}
+
+.btn-solid[disabled],
+.btn-solid[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ==========================================================================
+   §3.5 Weight 4 · Draw button - the only tinted material on the page
+   (amber crystal). Lives inside #dock: NO backdrop-filter.
+   ========================================================================== */
+.draw-btn {
+  --mx: 50%;
+  --my: 10%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  min-width: 148px;
+  padding: 0 22px 0 18px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 600 1rem/1 var(--font-sans);
+  letter-spacing: 0.01em;
+  color: var(--accent-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  background:
+    radial-gradient(96px 66px at var(--mx) var(--my), rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.18) 38%, transparent 72%),
+    linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 28%, rgba(255,255,255,0) 54%),
+    linear-gradient(180deg, rgba(255,216,146,0.94) 0%, rgba(255,194,106,0.92) 46%, rgba(240,162,72,0.90) 100%);
+  box-shadow:
+    var(--shadow-accent),
+    inset 0 1px 0 rgba(255,255,255,0.78), inset 0 -2px 5px rgba(150,84,12,0.34),
+    inset 0 0 0 1px rgba(255,255,255,0.26), inset 0 14px 20px -14px rgba(255,255,255,0.55);
+  transition: transform 120ms var(--ease-out), filter var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+/* 暖色折射边缘光 */
+.draw-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(255,252,240,0.96) 0%, rgba(255,255,255,0.40) 24%,
+    rgba(255,255,255,0.06) 54%, rgba(255,244,214,0.62) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* 悬停斜扫光（只扫一次，不循环） */
+.draw-btn::after {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.58) 50%, transparent 60%);
+  transform: translateX(-70%);
+  transition: transform 720ms var(--ease-out);
+  mix-blend-mode: soft-light;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .draw-btn:hover::after,
+  .draw-btn:focus-visible::after {
+    transform: translateX(70%);
+  }
+  .draw-btn:hover {
+    filter: brightness(1.045) saturate(1.04);
+  }
+}
+
+.draw-btn:active {
+  transform: scale(0.955);
+  filter: brightness(0.96) saturate(0.98);
+  transition-duration: 80ms;
+}
+
+.draw-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+.draw-btn .icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.draw-btn[aria-disabled="true"],
+.draw-btn[data-state="disabled"] {
+  opacity: 0.42;
+  filter: grayscale(0.35) brightness(0.8);
+}
+
+/* §3.5 + §9.2: while spinning, #btnDraw carries aria-disabled="true" for AT but
+   stays an active amber button ("抽取中", progress, click = skip, rotating
+   sparkle). Undo the disabled dim so it never looks greyed out mid-draw. */
+.draw-btn[data-state="spinning"][aria-disabled="true"] {
+  opacity: 1;
+  filter: none;
+}
+
+/* 旋转中：图标旋转（reduced-motion 下关闭）；aria-disabled="true" 但保持可聚焦、点击=跳过 */
+.draw-btn[data-state="spinning"] .icon-sparkle {
+  animation: sparkle-turn 1.1s linear infinite;
+}
+
+@keyframes sparkle-turn {
+  from { transform: rotate(0deg); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  to { transform: rotate(360deg); }
+}
+
+/* 「不重复」胶囊开关（dock 内，非玻璃；开启 = 琥珀字 + 浅琥珀底 + 发光点） */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 13px 0 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  flex: none;
+  cursor: pointer;
+  font: 600 14px/1 var(--font-sans);
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  background: var(--glass-solid-fill);
+  box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+
+.switch .icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.switch__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .switch:hover {
+    color: var(--text-primary);
+    background: var(--glass-solid-fill-hover);
+  }
+}
+
+.switch:active {
+  transform: scale(0.96);
+}
+
+.switch[aria-checked="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line), inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 14px -8px var(--accent-glow);
+}
+
+.switch[aria-checked="true"] .switch__dot {
+  background: var(--accent-hi);
+  box-shadow: 0 0 8px 1px var(--accent-glow);
+}
+
+.switch[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ==========================================================================
+   §3.6 Card frame, gloss, sheen and reflection
+   DOM (app.js builds 9 pooled slots, §9.2):
+   .cf-card > .cf-card__media > (.cf-card__img + .cf-card__gloss + .cf-card__sheen)
+            + .cf-card__reflection > img
+   No backdrop-filter on cards. Card geometry (left/top/margin) is part of the
+   transform-origin contract used by app.js, so it lives here with the material.
+   ========================================================================== */
+.cf-card {
+  position: absolute;
+  left: 50%;
+  top: var(--card-top);
+  width: var(--card-size);
+  height: var(--card-size);
+  margin: calc(var(--card-size) / -2) 0 0 calc(var(--card-size) / -2);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* 旋转/快速拖动时临时把 filter 纳入 will-change；落定 +50ms 后由 app.js 移除（§5.3） */
+.cf-card.is-blurring {
+  will-change: transform, filter;
+}
+
+.cf-card[data-visible="1"] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cf-card__media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: #0B0D11;
+  transform: translateZ(0);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), var(--shadow-card);
+  transition: box-shadow 420ms var(--ease-out), filter 200ms var(--ease-out);
+}
+
+.cf-card__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transform: scale(1.04);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 顶部受光 + 底部内阴影 + 1.5px 渐变边缘光（::before） */
+.cf-card__gloss {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.05) 12%, rgba(255,255,255,0) 28%),
+    linear-gradient(180deg, transparent 62%, rgba(0,0,0,0.22) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.46), inset 0 0 0 1px rgba(255,255,255,0.06),
+              inset 0 -24px 36px -26px rgba(0,0,0,0.72);
+}
+
+.cf-card__gloss::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(165deg, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.20) 20%, rgba(255,255,255,0.05) 46%,
+    rgba(255,255,255,0.10) 76%, rgba(255,255,255,0.44) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* 落定扫光：JS 驱动 translateX(-130% → 130%)，t = land+40..+560ms */
+.cf-card__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 36%, rgba(255,255,255,0.42) 50%, transparent 64%);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  transform: translateX(-130%);
+}
+
+/* 中心卡：白边 + 双层中性投影 + 照片主色辉光。
+   回退（不支持 color-mix 的浏览器）：rgb(var(--photo-rgb) / 0.55)；
+   支持 color-mix 时使用 §3.6 的 canonical color-mix 配方。 */
+.cf-card[data-center="true"] .cf-card__media {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.26), var(--shadow-card-center),
+              0 0 72px -16px rgb(var(--photo-rgb) / 0.55);
+}
+
+@supports (color: color-mix(in srgb, red 50%, white)) {
+  .cf-card[data-center="true"] .cf-card__media {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.26), var(--shadow-card-center),
+                0 0 72px -16px color-mix(in srgb, var(--photo-accent) 55%, transparent);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cf-card[data-visible="1"]:hover:not([data-center="true"]) .cf-card__media {
+    filter: brightness(1.1);
+  }
+  body[data-state="idle"] .cf-card[data-center="true"]:hover .cf-card__media {
+    transform: scale(1.02);
+    transition: transform 200ms var(--ease-out);
+  }
+}
+
+/* Reduced-motion landing cue: app.js sets data-landed="true" on the landing
+   centre card at land (and removes it ~240ms later) only in the reduced-motion
+   path, where the halo ring/scale spring is suppressed. The ring is an inset
+   box-shadow so it stays visible inside .cf-card__media's overflow clip; the
+   outer glow is kept for hosts that do not clip the pseudo-element. */
+.cf-card__media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(var(--photo-rgb) / 0.85),
+    0 0 22px -4px var(--accent-glow);
+  transition: opacity 420ms var(--ease-hover);
+}
+@supports (color: color-mix(in srgb, red 50%, white)) {
+  .cf-card__media::after {
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 85%, white),
+      0 0 22px -4px var(--accent-glow);
+  }
+}
+
+/* 倒影：镜像 <img> + 渐隐遮罩（随卡片一起旋转/缩放/淡出；旋转中可隐藏省性能）
+   The node is flipped with scaleY(-1), so the mask runs local bottom -> top:
+   local bottom renders at the visual top (next to the card), giving an opaque
+   edge at the card that fades out toward the floor. */
+.cf-card__reflection {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  height: 42%;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--r-card);
+  transform: scaleY(-1);
+  transform-origin: 50% 50%;
+  opacity: var(--refl-opacity, 0);
+  filter: blur(2px) saturate(1.1) brightness(0.9);
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.34) 45%, transparent 80%);
+          mask-image: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.34) 45%, transparent 80%);
+  transition: opacity 200ms var(--ease-hover);
+}
+
+.cf-card__reflection img {
+  width: 100%;
+  height: auto;
+  display: block;
+  transform: translateY(-58%);
+  border-radius: var(--r-card);
+}
+
+.cf-card[data-center="true"] {
+  --refl-opacity: 0.30;
+} /* 移动 0.22 */
+
+.cf-card[data-center="false"][data-near="true"] {
+  --refl-opacity: 0.16;
+} /* 移动 0.12 */
+
+/* 旋转/落定阶段省性能 */
+body[data-state="spinning"] .cf-card__reflection,
+body[data-state="landing"] .cf-card__reflection {
+  opacity: 0;
+}
+
+@media (max-width: 899px) {
+  .cf-card[data-center="true"] {
+    --refl-opacity: 0.22;
+  }
+  .cf-card[data-center="false"][data-near="true"] {
+    --refl-opacity: 0.12;
+  }
+}
+
+/* ==========================================================================
+   §3.7 Landing halo (#halo)
+   Sibling of #carousel inside #stage (after it). #carousel is a stacking
+   context at z 90 (it owns the card perspective), so #halo (z 95) paints
+   above it; #halo's box is 1.18x the card and its outer shadow is clipped
+   outside that box, so only the ring and glow show around the centre card.
+   data-halo="on" / "out" is driven by app.js.
+   ========================================================================== */
+#halo {
+  position: absolute;
+  left: 50%;
+  top: var(--card-top);
+  z-index: 95;
+  pointer-events: none;
+  width: calc(var(--card-size) * 1.18);
+  aspect-ratio: 1;
+  border-radius: calc(var(--r-card) + 20px);
+  translate: -50% -50%;
+  opacity: 0;
+  transform: scale(1.06);
+  /* Fallback without color-mix (also covers browsers that reject rgb() slash syntax:
+     the declaration is simply dropped and #halo shows no glow rather than breaking). */
+  box-shadow:
+    0 0 0 1.5px rgb(var(--photo-rgb) / 0.90),
+    0 0 60px 6px rgb(var(--photo-rgb) / 0.55),
+    0 0 140px 24px rgb(var(--photo-rgb) / 0.32);
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+@supports (color: color-mix(in srgb, red 50%, white)) {
+  #halo {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--photo-accent) 70%, white),
+      0 0 60px 6px color-mix(in srgb, var(--photo-accent) 55%, transparent),
+      0 0 140px 24px color-mix(in srgb, var(--photo-accent) 32%, transparent);
+  }
+}
+
+#stage[data-halo="on"] #halo {
+  opacity: 1;
+  transform: scale(1);
+}
+
+#stage[data-halo="out"] #halo {
+  opacity: 0;
+  transform: scale(1.10);
+  transition: opacity 250ms var(--ease-hover), transform 250ms var(--ease-hover);
+}
+
+/* 低性能模式：halo 只留一层辉光（§6.8） */
+html.is-lite #halo {
+  box-shadow: 0 0 60px 6px rgb(var(--photo-rgb) / 0.55);
+}
+
+@supports (color: color-mix(in srgb, red 50%, white)) {
+  html.is-lite #halo {
+    box-shadow: 0 0 60px 6px color-mix(in srgb, var(--photo-accent) 55%, transparent);
+  }
+}
+
+/* ==========================================================================
+   §3.8 Ambient backdrop, vignette and static film grain
+   ========================================================================== */
+#ambient {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-backdrop);
+  overflow: hidden;
+  background: var(--canvas-0);
+  pointer-events: none;
+}
+
+.ambient__layer {
+  position: absolute;
+  inset: -8%;
+  background: center / cover no-repeat;
+  filter: blur(46px) saturate(1.9) brightness(0.42) contrast(1.08);
+  transform: scale(1.12);
+  opacity: 0;
+  transition: opacity var(--dur-ambient) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ambient__layer.is-active {
+  opacity: 1;
+}
+
+.ambient__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.82;
+  /* Fallback without color-mix / @property: rgb(var(--photo-rgb)). */
+  background: radial-gradient(58% 48% at 50% 44%, rgb(var(--photo-rgb) / 0.42), transparent 72%);
+  mix-blend-mode: screen;
+}
+
+/* Colour-tracked glow: --photo-ambient (registered above, transitioned on :root)
+   lets the warm glow crossfade with the 900ms backdrop blend. */
+@supports (color: color-mix(in srgb, red 50%, white)) {
+  .ambient__glow {
+    background: radial-gradient(58% 48% at 50% 44%, color-mix(in srgb, var(--photo-ambient) 55%, transparent), transparent 72%);
+  }
+}
+
+/* 调色：上/下 + 两侧压暗，保证 chrome、dock、托盘文字对比，并收拢中性照片的氛围光 */
+#ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5,6,8,0.74) 0%, rgba(5,6,8,0.18) 22%, rgba(5,6,8,0) 38%),
+    linear-gradient(0deg, rgba(5,6,8,0.82) 0%, rgba(5,6,8,0.34) 20%, rgba(5,6,8,0) 40%),
+    linear-gradient(90deg, rgba(5,6,8,0.42) 0%, rgba(5,6,8,0.08) 12%, transparent 28%, transparent 72%, rgba(5,6,8,0.08) 88%, rgba(5,6,8,0.42) 100%);
+}
+
+#vignette {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-backdrop);
+  pointer-events: none;
+  background: radial-gradient(ellipse 74% 86% at 50% 46%, transparent 42%, rgba(2,3,5,0.68) 100%);
+}
+
+#grain {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-grain);
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  background-image: var(--grain-url);
+  background-size: 160px 160px;
+}
+
+/* ==========================================================================
+   §3.9 Preferences & fallbacks (each media block is independent)
+   ========================================================================== */
+
+/* ---------- Reduced transparency: OS media query ---------------------------
+   Note: :root { --refl-opacity: 0 } alone cannot beat .cf-card[data-center]
+   which sets --refl-opacity directly on the card, so the reflection node is
+   also hidden explicitly (acceptance: no reflection in solid modes). */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #131318;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 36px rgba(0,0,0,0.45);
+  }
+  .glass::before {
+    background: rgba(255,255,255,0.16);
+  }
+  .glass::after,
+  #grain,
+  .ambient__glow {
+    display: none;
+  }
+  #ambient .ambient__layer {
+    filter: none;
+    opacity: 0;
+  }
+  #ambient::after {
+    display: none;
+  }
+  .cf-card__reflection {
+    display: none;
+  }
+  body {
+    background: #08080b;
+  }
+  :root {
+    --refl-opacity: 0;
+  }
+}
+
+/* ---------- Reduced transparency: in-app toggle + JS mirror (html[data-solid]) ---------- */
+html[data-solid="true"] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: #131318;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 12px 36px rgba(0,0,0,0.45);
+}
+
+html[data-solid="true"] .glass::before {
+  background: rgba(255,255,255,0.16);
+}
+
+html[data-solid="true"] .glass::after,
+html[data-solid="true"] #grain,
+html[data-solid="true"] .ambient__glow,
+html[data-solid="true"] #ambient::after,
+html[data-solid="true"] #vignette {
+  display: none;
+}
+
+html[data-solid="true"] #ambient .ambient__layer {
+  filter: none;
+  opacity: 0;
+}
+
+html[data-solid="true"] {
+  --refl-opacity: 0;
+}
+
+html[data-solid="true"] body {
+  background: #08080b;
+}
+
+html[data-solid="true"] .cf-card__reflection {
+  display: none;
+}
+
+/* ---------- Increased contrast (stronger than reduced transparency) ---------- */
+@media (prefers-contrast: more) {
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #050507;
+    color: #fff;
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.88), 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .glass::before,
+  .glass::after,
+  #grain,
+  #vignette,
+  .ambient__glow,
+  #ambient::after {
+    display: none;
+  }
+  #ambient .ambient__layer {
+    display: none;
+  }
+  .cf-card__gloss {
+    display: none;
+  }
+  .cf-card__media {
+    box-shadow: 0 20px 44px rgba(0,0,0,0.85), inset 0 0 0 2px rgba(255,255,255,0.75);
+  }
+  /* The centre-card rule in §3.6 is more specific than `.cf-card__media`,
+     so it is restated here to keep the explicit 2px contrast outline. */
+  .cf-card[data-center="true"] .cf-card__media {
+    box-shadow: 0 20px 44px rgba(0,0,0,0.85), inset 0 0 0 2px rgba(255,255,255,0.75);
+  }
+  .cf-card__reflection {
+    display: none;
+  }
+  :root {
+    --text-secondary: #E6E8EE;
+    --text-tertiary: #C9CDD6;
+    --scrim: rgba(2,3,5,0.74);
+  }
+  :where(button, [href], input, select, textarea, [tabindex]):focus-visible {
+    outline-width: 3px;
+  }
+  .stage:focus-visible .cf-card[data-center="true"] .cf-card__media {
+    outline-width: 3px;
+  }
+  body {
+    background: #050507;
+  }
+  /* Contrast is stronger than reduced transparency (§3.9). When both are on,
+     app.js also sets html[data-solid="true"], whose rules outrank `.glass`
+     above, so restate the contrast glass/background here. */
+  html[data-solid="true"] .glass {
+    background: #050507;
+    color: #fff;
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.88), 0 10px 30px rgba(0,0,0,0.6);
+  }
+  html[data-solid="true"] #ambient .ambient__layer {
+    display: none;
+  }
+  html[data-solid="true"] body {
+    background: #050507;
+  }
+}
+
+/* ---------- Windows high contrast (never fires on Safari; last-resort fallback) ---------- */
+@media (forced-colors: active) {
+  .glass {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass::before,
+  .glass::after,
+  #grain,
+  #vignette,
+  #ambient,
+  .cf-card__gloss,
+  .cf-card__reflection {
+    display: none;
+  }
+  .cf-card__media {
+    border: 2px solid CanvasText;
+    box-shadow: none;
+  }
+  /* Restated for the more specific centre-card shadow rule (§3.6). */
+  .cf-card[data-center="true"] .cf-card__media {
+    box-shadow: none;
+  }
+  :where(button, [href], input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+  .stage:focus-visible .cf-card[data-center="true"] .cf-card__media {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Reduced motion: CSS fallback (JS stops rotation/blur/fly/bounce) ----------
+   + press feedback switches from scale to a ~8% deeper fill (§6.8)
+   + halo becomes static: opacity only, no expansion (§6.5).
+   Integration note: the canonical §3.9 block sets `.ambient__layer { transition: none; }`;
+   §3.9 prose ("环境背景淡入保留 900ms") and §6.5/reduced-motion spec say the ambient
+   colour fade stays at 900ms. app.css can re-enable `transition: opacity var(--dur-ambient)
+   cubic-bezier(0.4, 0, 0.2, 1)` on .ambient__layer if the 900ms fade is preferred. */
+@media (prefers-reduced-motion: reduce) {
+  .glass::after,
+  .ambient__layer {
+    transition: none;
+  }
+  .lg-btn:active,
+  .btn-solid:active,
+  .draw-btn:active,
+  .switch:active,
+  .cf-card__media {
+    transform: none !important;
+  }
+  .cf-card__reflection {
+    display: none;
+  }
+  .draw-btn::after {
+    display: none;
+  }
+  .draw-btn[data-state="spinning"] .icon-sparkle {
+    animation: none;
+  }
+  /* Press feedback without scale */
+  .lg-btn:active {
+    background-color: rgba(255, 255, 255, 0.14);
+  }
+  .btn-solid:active {
+    background-color: var(--glass-solid-fill-hover);
+  }
+  .switch:active {
+    background-color: var(--glass-solid-fill-hover);
+  }
+  .switch[aria-checked="true"]:active {
+    background-color: rgba(255, 198, 109, 0.24);
+  }
+  /* Static halo, no expansion */
+  #halo,
+  #stage[data-halo="on"] #halo,
+  #stage[data-halo="out"] #halo {
+    transform: none;
+  }
+}
+
+/* Same reduced-motion rules mirrored onto html[data-reduced-motion="true"] so the QA
+   override (__lucky.setReducedMotion(true)) and OS preference share one CSS path. */
+html[data-reduced-motion="true"] .glass::after,
+html[data-reduced-motion="true"] .ambient__layer {
+  transition: none;
+}
+
+html[data-reduced-motion="true"] .lg-btn:active,
+html[data-reduced-motion="true"] .btn-solid:active,
+html[data-reduced-motion="true"] .draw-btn:active,
+html[data-reduced-motion="true"] .switch:active,
+html[data-reduced-motion="true"] .cf-card__media {
+  transform: none !important;
+}
+
+html[data-reduced-motion="true"] .cf-card__reflection {
+  display: none;
+}
+
+/* Landing cue hook: app.js sets data-landed="true" on the centre card at land
+   (removed ~240ms later) in the reduced-motion path only. */
+html[data-reduced-motion="true"] .cf-card[data-landed="true"] .cf-card__media::after {
+  opacity: 1;
+  transition: opacity 160ms var(--ease-out);
+}
+
+html[data-reduced-motion="true"] .draw-btn::after {
+  display: none;
+}
+
+html[data-reduced-motion="true"] .draw-btn[data-state="spinning"] .icon-sparkle {
+  animation: none;
+}
+
+html[data-reduced-motion="true"] .lg-btn:active {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-reduced-motion="true"] .btn-solid:active {
+  background-color: var(--glass-solid-fill-hover);
+}
+
+html[data-reduced-motion="true"] .switch:active {
+  background-color: var(--glass-solid-fill-hover);
+}
+
+html[data-reduced-motion="true"] .switch[aria-checked="true"]:active {
+  background-color: rgba(255, 198, 109, 0.24);
+}
+
+html[data-reduced-motion="true"] #halo,
+html[data-reduced-motion="true"] #stage[data-halo="on"] #halo,
+html[data-reduced-motion="true"] #stage[data-halo="out"] #halo {
+  transform: none;
+}
+
+/* ---------- Low-power mode html.is-lite (material parts; JS/app.css handle the rest) ----------
+   §5.5 / §6.8: reflections hidden, ambient blur reduced to 24px, halo single layer (above).
+   Pool cap, spin blur x0.55, stage streaks and tick thinning live in app.js / app.css. */
+html.is-lite .cf-card__reflection {
+  display: none;
+}
+
+html.is-lite #ambient .ambient__layer {
+  filter: blur(24px) saturate(1.4) brightness(0.55);
+}
+
+/* ==========================================================================
+   Optional gift enhancement (R23): continuous "squircle" corners where the
+   browser supports corner-shape. Never applied to pills; border-radius stays
+   as the universal fallback.
+   ========================================================================== */
+@supports (corner-shape: squircle) {
+  .cf-card__media,
+  .cf-card__reflection,
+  .glass--sheet,
+  .glass--card {
+    corner-shape: squircle;
+  }
+}

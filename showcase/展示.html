@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky Flow · 成果展示</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #050608;
+    --surface: rgba(255, 255, 255, 0.045);
+    --hairline: rgba(255, 255, 255, 0.10);
+    --hairline-top: rgba(255, 255, 255, 0.28);
+    --text: #F5F5F7;
+    --text-2: #B4B9C4;
+    --text-3: #8A909E;
+    --accent: #FFC66D;
+    --accent-ink: #1C1304;
+    --r-lg: 28px;
+    --r-md: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(60% 40% at 50% 0%, rgba(255, 198, 109, 0.14), transparent 70%),
+      radial-gradient(50% 35% at 15% 30%, rgba(105, 169, 212, 0.10), transparent 70%),
+      radial-gradient(50% 35% at 85% 55%, rgba(255, 176, 72, 0.08), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 96px; }
+
+  /* Hero */
+  .hero { padding: 72px 0 28px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 13px; border-radius: 999px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 var(--hairline-top);
+    font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-2);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+  }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px 1px rgba(255, 176, 72, 0.6); }
+  h1 { margin: 22px 0 12px; font-size: clamp(38px, 6vw, 68px); line-height: 1.03; letter-spacing: -0.035em; font-weight: 700; }
+  h1 .amber { color: var(--accent); }
+  .lead { max-width: 44em; font-size: clamp(16px, 1.6vw, 19px); color: var(--text-2); margin: 0 0 26px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px;
+    border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 15px;
+    color: var(--accent-ink);
+    background: linear-gradient(180deg, rgba(255, 216, 146, 0.96), rgba(255, 194, 106, 0.94) 46%, rgba(240, 162, 72, 0.92));
+    box-shadow: 0 12px 30px -10px rgba(255, 168, 58, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), filter 180ms ease;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:active { transform: scale(0.965); }
+  .btn.ghost {
+    color: var(--text); background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 var(--hairline-top);
+  }
+  .cta-note { color: var(--text-3); font-size: 13px; }
+
+  /* Sections */
+  section { padding: 56px 0 8px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+  .sec-num { font: 600 13px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; color: var(--accent); letter-spacing: 0.08em; }
+  h2 { margin: 0; font-size: clamp(24px, 3vw, 34px); letter-spacing: -0.025em; line-height: 1.15; font-weight: 650; }
+  .sec-sub { color: var(--text-3); font-size: 14px; margin: 0; }
+
+  .shot {
+    margin: 0 0 26px; border-radius: var(--r-lg); overflow: hidden; position: relative;
+    background: #0A0C10;
+    box-shadow: 0 40px 90px -34px rgba(0, 0, 0, 0.9), inset 0 0 0 1px var(--hairline);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot figcaption {
+    display: flex; gap: 12px; align-items: baseline; padding: 14px 20px 16px;
+    font-size: 14px; color: var(--text-2); background: linear-gradient(180deg, rgba(10, 12, 16, 0.2), rgba(10, 12, 16, 0.9));
+  }
+  .shot figcaption b { color: var(--text); font-weight: 600; white-space: nowrap; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-2 .shot { margin: 0; }
+  .grid-2 .shot figcaption { padding: 12px 16px 13px; font-size: 13px; }
+
+  /* Phone row */
+  .phones {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; align-items: start;
+  }
+  .phone { margin: 0; border-radius: 26px; overflow: hidden; background: #0A0C10;
+    box-shadow: 0 30px 70px -26px rgba(0, 0, 0, 0.9), inset 0 0 0 1px var(--hairline); }
+  .phone img { display: block; width: 100%; height: auto; }
+  .phone figcaption { padding: 10px 12px 12px; font-size: 12.5px; color: var(--text-2); }
+  .phone figcaption b { display: block; color: var(--text); font-weight: 600; margin-bottom: 1px; }
+
+  /* Feature cards */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card {
+    padding: 22px 22px 20px; border-radius: var(--r-md); background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 var(--hairline-top);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.01em; font-weight: 650; }
+  .card p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.65; }
+  .card .tag { display: inline-block; margin-bottom: 12px; font: 600 11px/1 ui-rounded, "SF Pro Rounded", sans-serif; color: var(--accent); letter-spacing: 0.08em; }
+
+  /* Steps & tables */
+  .panel { border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline), inset 0 1px 0 var(--hairline-top); padding: 26px 28px; }
+  ol.steps { margin: 0; padding-left: 1.35em; color: var(--text-2); }
+  ol.steps li { margin: 0 0 10px; padding-left: 4px; }
+  ol.steps li b, ul.plain b { color: var(--text); }
+  ol.steps li:last-child { margin-bottom: 0; }
+  ul.plain { margin: 0; padding-left: 1.2em; color: var(--text-2); }
+  ul.plain li { margin-bottom: 8px; }
+  ul.plain li:last-child { margin-bottom: 0; }
+  code, kbd {
+    font: 500 0.9em/1 "SF Mono", ui-monospace, Menlo, monospace;
+    padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--text);
+  }
+  .split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); vertical-align: top; }
+  th { color: var(--text-3); font-weight: 600; font-size: 12px; letter-spacing: 0.05em; }
+  td { color: var(--text-2); }
+  td b { color: var(--text); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap { overflow-x: auto; }
+
+  /* Process timeline */
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .flow .step { padding: 18px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.035); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .flow .step .k { font: 600 12px/1 ui-rounded, "SF Pro Rounded", sans-serif; color: var(--accent); letter-spacing: 0.06em; }
+  .flow .step h4 { margin: 10px 0 6px; font-size: 15px; font-weight: 650; }
+  .flow .step p { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+  .stat { padding: 12px 18px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .stat b { display: block; font-size: 22px; letter-spacing: -0.02em; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--text-3); }
+
+  .note { margin-top: 14px; color: var(--text-3); font-size: 13px; }
+  .sample-sheet { max-width: 620px; }
+  footer { margin-top: 70px; padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, 0.08); color: var(--text-3); font-size: 13px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  @media (max-width: 900px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: 1fr; }
+    .split { grid-template-columns: 1fr; }
+    .phones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .flow { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px 64px; }
+    .hero { padding-top: 44px; }
+    .panel { padding: 20px 18px; }
+    .flow { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="eyebrow"><span class="dot"></span>成果展示 · 2026-12-26</span>
+    <h1>Lucky Flow<br><span class="amber">幸运封面</span></h1>
+    <p class="lead">一台摆在暗房里的「封面抽片机」。iPod Cover Flow 式的 3D 照片轮播平时自己慢慢转；点一下「抽取」，照片像转盘一样加速、带出动态模糊与合成音效，再缓缓停稳在随机抽中的那一张上，伴着一声玻璃质感的铃音飞进底部的玻璃托盘。</p>
+    <div class="cta-row">
+      <a class="btn" href="../index.html">打开 Lucky Flow 网站</a>
+      <a class="btn ghost" href="../README.md">使用说明（README）</a>
+      <span class="cta-note">纯静态 · 离线可用 · 无任何外部依赖</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>核心体验</h2><p class="sec-sub">封面弧面 · 抽取转轮 · 落定 · 多张连抽</p></div>
+
+    <figure class="shot">
+      <img src="final/01-hero-desktop.png" width="1440" height="900" alt="桌面端首屏：7 张照片沿 3D 弧面排开，中央是秋日逆光的树，暖金色环境光铺满暗色画布，底部是液态玻璃控制条与琥珀色抽取按钮。">
+      <figcaption><b>首屏 · 3D 封面弧面</b><span>中心卡正面朝向观众，两侧卡片按透视向后退去、倾斜并压暗；环境背景是当前照片的虚化染色，只在落定时柔和淡入。全站只有一个暖琥珀色用来标记「抽取」。</span></figcaption>
+    </figure>
+
+    <figure class="shot">
+      <img src="final/02-spinning.png" width="1440" height="900" alt="抽取旋转中的画面：照片卡片带着速度驱动的高斯模糊与横向拉伸快速掠过，底部按钮显示“抽取中”，画面中央偏下出现“点一下，直接看结果”的胶囊提示。">
+      <figcaption><b>抽取中 · 加速—巡航—减速</b><span>转轮按「加速 620ms → 自适应巡航 → 三次方缓动减速 1500ms」运动，速度超过阈值才出现动态模糊与舞台光带；滚动中背景不频闪。任意时刻点击画面、按 Esc 或再点一次按钮都能在 200ms 内直接落到结果。</span></figcaption>
+    </figure>
+
+    <div class="grid-2">
+      <figure class="shot">
+        <img src="final/03-result-single.png" width="1440" height="900" alt="单张抽取结果：雨夜窗景停在中央，底部“本轮抽到”结果条中出现 1 号缩略图，背景染上清冷的蓝灰色。">
+        <figcaption><b>单张落定</b><span>命中那张亮起光环、回弹一下、扫过一道高光，缩略图飞进「本轮抽到」；落定时声音与画面同帧触发。</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="final/04-result-multi.png" width="1440" height="900" alt="三张连抽结果：一本书的封面停在中央，底部结果条中收集了 4 张缩略图，分段控件选中“3 张”，背景呈暖橄榄色。">
+        <figcaption><b>多张连抽 · 本轮不重复</b><span>可选 1 / 3 / 5 张逐张旋转；开启「不重复」时同一轮不会重复，剩余不够时会自动清空重开并提示。结果条点任意缩略图可把那张转回中间。</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>图片库与细节</h2><p class="sec-sub">Liquid Glass 面板 · 本地照片 · 撤销 · 空状态 · 首次引导</p></div>
+
+    <figure class="shot">
+      <img src="final/05-library.png" width="1440" height="900" alt="图片库弹窗：居中的液态玻璃面板里有“添加照片”按钮、方形添加磁贴与 5 列示例照片网格，底部是“减弱透明效果”开关。">
+      <figcaption><b>图片库 · 浏览器本地存储</b><span>打开的玻璃面板会把底部控制条收走，只剩干净的可能；照片可以点选「添加照片」多选，也可以直接从桌面拖进窗口。大图自动缩到最长边 1600px 并写入 IndexedDB，不上传任何地方。</span></figcaption>
+    </figure>
+
+    <figure class="shot">
+      <img src="final/06-library-undo.png" width="1440" height="900" alt="移除一张示例照片后：该照片消失，顶部出现“已移除这张示例照片 撤销”的提示，工具栏出现“恢复示例图片 (1)”按钮，被悬停的下一张照片出现琥珀色描边和删除按钮。">
+      <figcaption><b>移除与撤销</b><span>移除不需要确认弹窗，6 秒内可撤销；提示条会移到面板上方，不再遮挡副标题。示例照片可一键恢复，自己的照片则从本地存储删除并释放内存。</span></figcaption>
+    </figure>
+
+    <div class="grid-2">
+      <figure class="shot">
+        <img src="final/07-onboarding.png" width="1440" height="900" alt="首次打开时的引导气泡：半透明玻璃小卡片上写着“把下一张封面，交给运气”，下方有“知道了”按钮。">
+        <figcaption><b>首次引导</b><span>只在第一次出现一次，点「知道了」、完成第一次抽取或第一次拖动后永久收起。</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="final/08-empty-state.png" width="1440" height="900" alt="空图片库状态：画面中央是一张带边缘光的暗色卡片，写着“还没有照片”，有“添加照片”和“恢复示例图片 (20)”两个按钮。">
+        <figcaption><b>空状态</b><span>0 张照片不算「加载失败」：给出明确的下一步；此时抽取按钮变暗但仍可点击，会温和提示并播报给读屏软件。</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>手机端</h2><p class="sec-sub">390 × 844 · 320 × 568 小屏也不溢出</p></div>
+    <div class="phones">
+      <figure class="phone">
+        <img src="final/09-mobile-idle.png" width="390" height="844" alt="手机首屏：中心大卡片、两侧露出的倾斜卡片、顶部两枚玻璃胶囊、底部两行控制栏与“左右滑动翻看”提示胶囊。">
+        <figcaption><b>手机首屏</b>两行底部控制栏，图片库计数收进图标旁</figcaption>
+      </figure>
+      <figure class="phone">
+        <img src="final/10-mobile-result.png" width="390" height="844" alt="手机抽取结果：高地牛照片停在中央，上方出现“本轮抽到”结果条，滑动提示在结果出现后自动收起。">
+        <figcaption><b>手机抽取结果</b>结果条出现在控制栏上方，提示自动让位</figcaption>
+      </figure>
+      <figure class="phone">
+        <img src="final/11-mobile-library.png" width="390" height="844" alt="手机图片库：底部抽屉式面板，三列照片网格，每张右上角有一个更轻的半透明移除按钮，顶部是添加磁贴。">
+        <figcaption><b>手机图片库</b>底部抽屉，3 列网格，更轻的删除按钮</figcaption>
+      </figure>
+      <figure class="phone">
+        <img src="final/12-mobile-320.png" width="320" height="568" alt="320 像素宽小屏：顶部胶囊、中央卡片与底部控制栏完整显示，“1 张 3 张 5 张”和“不重复”文字都保留，没有横向滚动条。">
+        <figcaption><b>320px 小屏</b>「不重复」保留文字，不横向溢出</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2>设计与材质</h2><p class="sec-sub">Apple Liquid Glass 方向 · 暗色电影感画布</p></div>
+    <div class="cards">
+      <div class="card">
+        <span class="tag">LIQUID GLASS</span>
+        <h3>四种重量的玻璃浮层</h3>
+        <p>顶部胶囊最薄、底部控制栏与结果条中厚、图片库面板最厚。每块玻璃都有渐变折射边缘光、顶部高光、内壁反光，以及跟随指针滑动的镜面高光；卡片和缩略图不使用模糊，避免「玻璃叠玻璃」。</p>
+      </div>
+      <div class="card">
+        <span class="tag">OPTICAL STAGE</span>
+        <h3>暗房里的光学仪器</h3>
+        <p>近黑的影院画布被中央照片的虚化染色；卡片像带白边的厚相纸，落在黑玻璃台面的倒影上。落定时环境光与主色用 900ms 交叉淡入，旋转和拖动过程中绝不频闪。</p>
+      </div>
+      <div class="card">
+        <span class="tag">ONE ACCENT</span>
+        <h3>只用一个暖琥珀色</h3>
+        <p>约 92% 是中性色和照片自己的颜色；琥珀只出现在「抽取」、开关开启、命中光晕和主按钮上，冷蓝只留给键盘焦点环。排版使用系统 SF Pro / 苹方，大标题负字距、数字用圆体等宽。</p>
+      </div>
+    </div>
+    <figure class="shot sample-sheet" style="margin-top:26px">
+      <img src="final/13-sample-contact-sheet.jpg" width="1142" height="2000" alt="20 张内置示例照片的候选联系表：共 48 张候选，选中的 20 张带金色编号，题材涵盖雪山、雾林、海面小舟、沙丘、雨窗、夜桥、花朵、相机、书本等。">
+      <figcaption><b>内置的 20 张示例照片</b><span>从 96 张 Lorem Picsum 候选里用浏览器截图目检两轮选出，全部 900×900，版权信息见 assets/samples/CREDITS.md。换成你的照片只需要在「图片库」里添加。</span></figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">05</span><h2>怎么玩 &amp; 换成你的照片</h2></div>
+    <div class="split">
+      <div class="panel">
+        <table>
+          <thead><tr><th>想做的事</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td><b>抽取</b></td><td>点底部「抽取」按钮，或按 <kbd>空格</kbd> / <kbd>回车</kbd></td></tr>
+            <tr><td><b>抽几张</b></td><td>底部左侧选「1 张 / 3 张 / 5 张」，多张会连续旋转</td></tr>
+            <tr><td><b>跳过旋转</b></td><td>旋转中点画面任意处、再点一次按钮，或按 <kbd>Esc</kbd></td></tr>
+            <tr><td><b>翻看</b></td><td>拖动卡片；键盘 <kbd>←</kbd> <kbd>→</kbd>；点侧边照片；横向滚轮</td></tr>
+            <tr><td><b>不重复</b></td><td>默认开启；剩余不够抽时自动清空重开并提示</td></tr>
+            <tr><td><b>结果条</b></td><td>点缩略图转回中间；「清空」后 6 秒内可撤销</td></tr>
+            <tr><td><b>音效</b></td><td>右上角「音效 / 静音」，默认开启，全部为浏览器合成</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <ol class="steps">
+          <li><b>打开网站</b>：双击项目里的 <code>启动.command</code>（推荐），或直接打开 <code>index.html</code>。</li>
+          <li><b>添加照片</b>：点右上角「图片库」→「添加照片」，一次可选多张；也可以把照片直接拖进窗口。</li>
+          <li><b>换掉示例</b>：在图片库里把不想要的示例逐张移除即可；移除后可以随时「恢复示例图片」。</li>
+          <li><b>数据只在本机</b>：照片保存在这个浏览器里（IndexedDB），不会上传；刷新、关掉再开都还在。</li>
+          <li><b>小提醒</b>：JPG / PNG / WebP / GIF / AVIF 直接支持；HEIC 可以先用「预览」导出成 JPG；单张上限 50 MB，总数最多 300 张。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">06</span><h2>制作过程</h2><p class="sec-sub">多 agent 协作 · 设计 → 搭建 → 评审 → 修复 → 复验</p></div>
+    <div class="flow">
+      <div class="step"><span class="k">01 设计</span><h4>4 个视角定审美</h4><p>Apple 液态玻璃视觉、动效曲线、交互与文案、网页实现调研；由设计总监合并成唯一事实来源 DESIGN.md（1,748 行）。</p></div>
+      <div class="step"><span class="k">02 选图</span><h4>目检两轮选素材</h4><p>用 ego 浏览器打开 96 张候选联系表，目检两轮，挑出 20 张风格多样的 900×900 示例并记录署名。</p></div>
+      <div class="step"><span class="k">03 搭建</span><h4>5 个模块并行开发</h4><p>页面骨架、液态玻璃样式、布局样式、图片库模块、合成音效、交互引擎同时开工，共约 9,000 行代码。</p></div>
+      <div class="step"><span class="k">04 评审</span><h4>两轮独立评审</h4><p>功能正确性、视觉质感、动效与无障碍三位评审；复验轮加查回归。共提出 40+ 条问题，全部逐条修复或确认。</p></div>
+      <div class="step"><span class="k">05 实测</span><h4>真实浏览器逐项测试</h4><p>Chromium 桌面 1440×900、手机 390×844、小屏 320×568；抽取、连抽、不重复、跳过、拖动、键盘、图片库增删撤销、空状态、减弱动态——控制台 0 报错。</p></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>0</b><span>外部依赖 / 网络请求</span></div>
+      <div class="stat"><b>20</b><span>张内置示例照片</span></div>
+      <div class="stat"><b>3</b><span>种无障碍偏好支持</span></div>
+      <div class="stat"><b>0</b><span>控制台报错</span></div>
+      <div class="stat"><b>13</b><span>张实测截图（本页）</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">07</span><h2>项目在哪里</h2></div>
+    <div class="panel table-wrap">
+      <table>
+        <thead><tr><th>路径</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><code>lucky-flow/启动.command</code></td><td>双击启动：本地服务器 + 自动打开浏览器（端口 8787，被占用自动后移）</td></tr>
+          <tr><td><code>lucky-flow/index.html</code></td><td>网站入口（页面骨架）</td></tr>
+          <tr><td><code>lucky-flow/css/</code></td><td><code>liquid-glass.css</code>（设计变量 + 玻璃材质 + 卡片/环境）+ <code>app.css</code>（布局与组件）</td></tr>
+          <tr><td><code>lucky-flow/js/</code></td><td><code>library.js</code>（图片库/IndexedDB）、<code>audio.js</code>（合成音效）、<code>app.js</code>（交互引擎）</td></tr>
+          <tr><td><code>lucky-flow/assets/samples/</code></td><td>20 张示例照片 + <code>manifest.js</code> + <code>CREDITS.md</code></td></tr>
+          <tr><td><code>lucky-flow/docs/DESIGN.md</code></td><td>设计系统、动效参数、中文文案、验收清单（唯一事实来源）</td></tr>
+          <tr><td><code>lucky-flow/README.md</code></td><td>使用说明：怎么玩、怎么换成自己的照片、常见问题</td></tr>
+          <tr><td><code>lucky-flow/showcase/</code></td><td>本展示页 + <code>final/</code> 里的全部实测截图</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">示例照片来自 Lorem Picsum（Unsplash License），署名与原始链接记录在 assets/samples/CREDITS.md。你自己的照片只保存在本机浏览器，不会写进代码或随项目分发。</p>
+  </section>
+
+  <footer>
+    <span>Lucky Flow · 幸运封面 — 让运气帮你从照片里挑一张封面。</span>
+    <span>纯静态 · 离线可用 · 2026-12-26</span>
+  </footer>
+
+</div>
+</body>
+</html>

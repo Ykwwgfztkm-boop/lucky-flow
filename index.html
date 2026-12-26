@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lucky Flow · 幸运封面</title>
+  <meta name="description" content="让运气帮你从照片里挑一张封面。">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050608">
+  <meta name="format-detection" content="telephone=no">
+  <!-- 手机版（PWA）：添加到主屏幕后全屏运行、可离线打开 -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lucky Flow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-180.png">
+  <link rel="stylesheet" href="css/liquid-glass.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-state="boot" data-sheet-open="false" data-drop-active="false" data-sound="on" data-count="1" data-norepeat="true" data-empty="false" data-processing="false">
+
+<div id="app">
+
+  <!-- 1. Ambient backdrop: blurred current photo + glow -->
+  <div id="ambient" aria-hidden="true">
+    <div class="ambient__layer" data-layer="a"></div>
+    <div class="ambient__layer" data-layer="b"></div>
+    <div class="ambient__glow"></div>
+  </div>
+
+  <!-- 2. Static film grain + vignette -->
+  <div id="grain" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- 3. Header: brand capsule + action capsule -->
+  <header id="header" class="header" data-testid="header">
+    <div id="brand" class="brand glass glass--pill" data-testid="brand" role="img" aria-label="Lucky Flow 幸运封面">
+      <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="lfBrandGrad" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#FFE3B0"/>
+            <stop offset="0.5" stop-color="#FFC66D"/>
+            <stop offset="1" stop-color="#F0A248"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#lfBrandGrad)" d="M10.5 3.5C11 8 13.5 10.5 18 11.5C13.5 12.5 11 15 10.5 19.5C10 15 7.5 12.5 3 11.5C7.5 10.5 10 8 10.5 3.5Z"/>
+        <path fill="url(#lfBrandGrad)" d="M18.5 2.4C18.7 4 19.5 4.8 21.1 5C19.5 5.2 18.7 6 18.5 7.6C18.3 6 17.5 5.2 15.9 5C17.5 4.8 18.3 4 18.5 2.4Z"/>
+      </svg>
+      <span class="brand__text" aria-hidden="true">
+        <span class="brand__en" lang="en">Lucky Flow</span>
+        <span class="brand__zh">幸运封面</span>
+      </span>
+    </div>
+
+    <div id="headerActions" class="header-actions glass glass--pill">
+      <button id="btnLibrary" class="lg-btn pill-btn" type="button" data-testid="library-button"
+              aria-haspopup="dialog" aria-controls="sheetLibrary" aria-expanded="false"
+              aria-label="打开图片库，当前 20 张照片">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M7.4 6.4V5.9A2.4 2.4 0 0 1 9.8 3.5h8.3A2.4 2.4 0 0 1 20.5 5.9v8.3a2.4 2.4 0 0 1-2.4 2.4h-.5"/>
+          <rect x="4" y="6.6" width="12.6" height="13.8" rx="2.4"/>
+          <circle cx="8.3" cy="10.9" r="1.1"/>
+          <path d="M4.5 17.2l3.3-3.3a1.1 1.1 0 0 1 1.6 0l2.8 2.8"/>
+          <path d="M11.5 15.6l1-1a1.1 1.1 0 0 1 1.6 0l1.9 1.9"/>
+        </svg>
+        <span class="pill-btn__label">图片库</span>
+        <span id="libraryCount" class="library-count" data-testid="library-count" data-count="20" aria-hidden="true">20</span>
+      </button>
+
+      <button id="btnSound" class="lg-btn pill-btn" type="button" data-testid="sound-toggle"
+              aria-pressed="true" aria-label="音效" data-state="on">
+        <svg class="icon icon--sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M11.5 5.4 7.1 9.1H4.7A1.2 1.2 0 0 0 3.5 10.3v3.4a1.2 1.2 0 0 0 1.2 1.2h2.4l4.4 3.7V5.4Z"/>
+          <path d="M15.2 9.3a4 4 0 0 1 0 5.4"/>
+          <path d="M17.9 6.6a7.7 7.7 0 0 1 0 10.8"/>
+        </svg>
+        <svg class="icon icon--sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M11.5 5.4 7.1 9.1H4.7A1.2 1.2 0 0 0 3.5 10.3v3.4a1.2 1.2 0 0 0 1.2 1.2h2.4l4.4 3.7V5.4Z"/>
+          <path d="M16 9.6l4.6 4.8M20.6 9.6 16 14.4"/>
+        </svg>
+        <span class="pill-btn__label"><span class="pill-btn__label-on">音效</span><span class="pill-btn__label-off">静音</span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 4. Stage: carousel pool, halo, skeleton, empty state, skip hint -->
+  <main id="stage" class="stage" tabindex="0" role="region" aria-roledescription="封面轮播"
+        aria-label="幸运封面轮播，共 20 张照片" data-count="20" data-halo="" data-testid="stage">
+
+    <div id="loader" class="loader" data-testid="loader" aria-hidden="true">
+      <div class="loader__card" data-d="-2"></div>
+      <div class="loader__card" data-d="-1"></div>
+      <div class="loader__card" data-d="0"></div>
+      <div class="loader__card" data-d="1"></div>
+      <div class="loader__card" data-d="2"></div>
+    </div>
+
+    <div id="carousel" class="carousel" aria-hidden="true"></div>
+    <div id="halo" aria-hidden="true"></div>
+
+    <section id="emptyState" class="empty-state" data-testid="empty-state" aria-labelledby="emptyTitle" hidden>
+      <svg class="empty-state__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M7.4 6.4V5.9A2.4 2.4 0 0 1 9.8 3.5h8.3A2.4 2.4 0 0 1 20.5 5.9v8.3a2.4 2.4 0 0 1-2.4 2.4h-.5"/>
+        <rect x="4" y="6.6" width="12.6" height="13.8" rx="2.4"/>
+        <circle cx="8.3" cy="10.9" r="1.1"/>
+        <path d="M4.5 17.2l3.3-3.3a1.1 1.1 0 0 1 1.6 0l2.8 2.8"/>
+        <path d="M11.5 15.6l1-1a1.1 1.1 0 0 1 1.6 0l1.9 1.9"/>
+      </svg>
+      <h2 id="emptyTitle" class="empty-state__title">还没有照片</h2>
+      <p class="empty-state__body">先放几张照片进来，再让运气帮你挑一张。</p>
+      <div class="empty-state__actions">
+        <button id="btnEmptyAdd" class="btn-accent" type="button" data-testid="empty-add">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span class="btn__label">添加照片</span>
+        </button>
+        <button id="btnEmptyRestore" class="btn-solid empty-state__restore" type="button" data-testid="empty-restore" hidden>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 12.2a8.2 8.2 0 1 0 8.2-8.2c-2.3 0-4.4.9-6 2.5L4 8.3"/>
+            <path d="M4 4v4.3h4.3"/>
+          </svg>
+          <span class="btn__label">恢复示例图片（0）</span>
+        </button>
+      </div>
+      <p class="empty-state__hint">也可以把照片直接拖进窗口</p>
+    </section>
+
+    <div id="skipHint" class="skip-hint" data-testid="skip-hint" aria-hidden="true" hidden data-mode="single">点一下，直接看结果</div>
+  </main>
+
+  <!-- 5. Fly layer: clone flight from center card to tray -->
+  <div id="flyLayer" aria-hidden="true"></div>
+
+  <!-- 6. Result tray -->
+  <aside id="trayDock" class="tray glass glass--tray" data-testid="result-tray"
+         aria-label="本轮抽到的封面，共 0 张" data-count="0" data-empty="true" aria-hidden="true">
+    <span id="trayTitle" class="tray__title">本轮抽到</span>
+    <div id="trayList" class="tray__list"></div>
+    <button id="btnClearTray" class="lg-btn tray__clear" type="button" data-testid="tray-clear"
+            aria-label="清空本轮抽到的封面">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M4.5 7h15"/>
+        <path d="M9.5 7V5.4A1.4 1.4 0 0 1 10.9 4h2.2a1.4 1.4 0 0 1 1.4 1.4V7"/>
+        <path d="M6.4 7l.8 11.1A2 2 0 0 0 9.2 20h5.6a2 2 0 0 0 2-1.9L17.6 7"/>
+        <path d="M10 11v5M14 11v5"/>
+      </svg>
+      <span class="tray__clear-label">清空</span>
+    </button>
+  </aside>
+
+  <!-- 7. Dock: segmented count + no-repeat switch + draw button -->
+  <footer id="dock" class="dock glass glass--dock">
+    <div id="segCount" class="seg" data-testid="count-segmented" role="radiogroup" aria-label="抽几张" data-value="1">
+      <span class="seg__thumb" aria-hidden="true"></span>
+      <button class="seg__btn" type="button" role="radio" aria-checked="true" aria-label="抽 1 张"
+              data-count="1" data-testid="count-option-1" tabindex="0">1 张</button>
+      <button class="seg__btn" type="button" role="radio" aria-checked="false" aria-label="抽 3 张"
+              data-count="3" data-testid="count-option-3" tabindex="-1">3 张</button>
+      <button class="seg__btn" type="button" role="radio" aria-checked="false" aria-label="抽 5 张"
+              data-count="5" data-testid="count-option-5" tabindex="-1">5 张</button>
+    </div>
+
+    <button id="toggleNoRepeat" class="switch" type="button" role="switch" aria-checked="true"
+            data-state="on" data-testid="norepeat-toggle" aria-label="本轮不重复抽取">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M3.5 7h2.6c1.6 0 3.1.8 4 2.2l3.9 5.6c.9 1.4 2.4 2.2 4 2.2h2.5"/>
+        <path d="M3.5 17h2.6c1.6 0 3.1-.8 4-2.2l3.9-5.6c.9-1.4 2.4-2.2 4-2.2h2.5"/>
+        <path d="M18.2 4.5 20.8 7l-2.6 2.5"/>
+        <path d="M18.2 14.5 20.8 17l-2.6 2.5"/>
+      </svg>
+      <span class="switch__label">不重复</span>
+      <span class="switch__dot" aria-hidden="true"></span>
+    </button>
+
+    <button id="btnDraw" class="draw-btn" type="button" data-testid="draw-button"
+            data-state="idle" data-mode="idle" data-progress="0/1" aria-label="抽取 1 张封面">
+      <svg class="icon icon-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M10.5 3.5C11 8 13.5 10.5 18 11.5C13.5 12.5 11 15 10.5 19.5C10 15 7.5 12.5 3 11.5C7.5 10.5 10 8 10.5 3.5Z"/>
+        <path d="M18.5 2.4C18.7 4 19.5 4.8 21.1 5C19.5 5.2 18.7 6 18.5 7.6C18.3 6 17.5 5.2 15.9 5C17.5 4.8 18.3 4 18.5 2.4Z"/>
+      </svg>
+      <span class="draw-btn__text">
+        <span class="draw-btn__label">抽取</span>
+        <span class="draw-btn__progress" aria-hidden="true" hidden></span>
+      </span>
+    </button>
+  </footer>
+
+  <!-- 8. Keyboard hint bar -->
+  <div id="hintBar" class="hint-bar" data-testid="hint-bar" data-mode="desktop" aria-hidden="true">
+    <span class="hint-bar__item hint-bar__item--desktop"><kbd>←</kbd><kbd>→</kbd><span>翻看</span></span>
+    <span class="hint-bar__item hint-bar__item--desktop"><kbd>空格</kbd><span>抽取</span></span>
+    <span class="hint-bar__item hint-bar__item--full hint-bar__item--desktop"><span>拖动 旋转</span></span>
+    <span class="hint-bar__item hint-bar__item--full hint-bar__item--desktop"><span>点击 跳过</span></span>
+    <span class="hint-bar__item hint-bar__item--mobile"><span>左右滑动翻看</span></span>
+  </div>
+
+  <!-- 9. First-run onboarding bubble (P1) -->
+  <div id="onboarding" class="onboarding glass glass--card" data-testid="onboarding-hint" role="note" hidden>
+    <span class="onboarding__arrow" aria-hidden="true"></span>
+    <span class="onboarding__tagline" lang="en">Let luck choose the cover.</span>
+    <p class="onboarding__title">把下一张封面，交给运气</p>
+    <p class="onboarding__body">左右拖动翻看照片，点「抽取」让它停在中间。</p>
+    <button id="btnOnboardDismiss" class="btn-solid onboarding__dismiss" type="button"
+            data-testid="onboarding-dismiss" aria-label="关闭新手提示">知道了</button>
+  </div>
+
+  <!-- 10. Library sheet: scrim + glass panel -->
+  <div id="sheetLibrary" class="sheet" data-testid="library-sheet" role="dialog" aria-modal="true"
+       aria-labelledby="sheetTitle" aria-describedby="sheetSubtitle" hidden>
+    <div id="sheetScrim" class="sheet__scrim" data-testid="sheet-scrim" aria-hidden="true"></div>
+
+    <div id="sheetPanel" class="sheet__panel glass glass--sheet" role="document">
+      <div class="sheet__handle" aria-hidden="true"></div>
+
+      <header class="sheet__head">
+        <div class="sheet__heading">
+          <h2 id="sheetTitle" class="sheet__title" data-testid="sheet-title">图片库</h2>
+          <p id="sheetSubtitle" class="sheet__subtitle" data-testid="sheet-subtitle">共 20 张示例照片。都只存在这台电脑上，不会上传。</p>
+        </div>
+        <button id="btnSheetClose" class="lg-btn sheet__close" type="button" data-testid="sheet-close" aria-label="关闭图片库">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M6.6 6.6l10.8 10.8M17.4 6.6 6.6 17.4"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="sheet__toolbar">
+        <button id="btnSheetAdd" class="sheet-add" type="button" data-testid="sheet-add-button"
+                data-state="idle" aria-label="添加照片，可一次选择多张">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span class="sheet-add__label">添加照片</span>
+        </button>
+        <span id="sheetCount" class="sheet__count" data-testid="sheet-count">共 20 张（示例 20，我的 0）</span>
+        <button id="btnRestoreSamples" class="btn-solid sheet__restore" type="button" data-testid="restore-samples"
+                aria-label="恢复 0 张被移除的示例图片" hidden>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 12.2a8.2 8.2 0 1 0 8.2-8.2c-2.3 0-4.4.9-6 2.5L4 8.3"/>
+            <path d="M4 4v4.3h4.3"/>
+          </svg>
+          <span class="btn__label">恢复示例图片（0）</span>
+        </button>
+      </div>
+
+      <div id="sheetBody" class="sheet__body">
+        <p id="sheetHintMany" class="sheet__hint-many" data-testid="sheet-hint-many" hidden>照片有点多，慢慢挑。</p>
+
+        <div id="photoGrid" class="photo-grid" data-testid="photo-grid" role="list" data-count="20">
+          <div class="photo-grid__add" role="listitem"><button id="addTile" class="add-tile" type="button" data-testid="add-tile"
+                    aria-label="添加照片，可一次选择多张，也可以把照片拖进窗口">
+              <span class="add-tile__circle" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+              </span>
+              <span class="add-tile__label">添加照片</span>
+              <span class="add-tile__sub">点这里选照片，或直接拖进来</span>
+            </button></div>
+        </div>
+
+        <div id="sheetEmpty" class="sheet-empty" data-testid="sheet-empty" hidden>
+          <svg class="sheet-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M7.4 6.4V5.9A2.4 2.4 0 0 1 9.8 3.5h8.3A2.4 2.4 0 0 1 20.5 5.9v8.3a2.4 2.4 0 0 1-2.4 2.4h-.5"/>
+            <rect x="4" y="6.6" width="12.6" height="13.8" rx="2.4"/>
+            <circle cx="8.3" cy="10.9" r="1.1"/>
+            <path d="M4.5 17.2l3.3-3.3a1.1 1.1 0 0 1 1.6 0l2.8 2.8"/>
+            <path d="M11.5 15.6l1-1a1.1 1.1 0 0 1 1.6 0l1.9 1.9"/>
+          </svg>
+          <p class="sheet-empty__title">图片库是空的</p>
+          <p class="sheet-empty__body">点「添加照片」，或者把照片从桌面拖进窗口。</p>
+          <div class="sheet-empty__actions">
+            <button id="btnSheetEmptyAdd" class="sheet-add" type="button" data-testid="sheet-empty-add">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span class="sheet-add__label">添加照片</span>
+            </button>
+            <button id="btnSheetEmptyRestore" class="btn-solid" type="button" data-testid="sheet-empty-restore" hidden>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 12.2a8.2 8.2 0 1 0 8.2-8.2c-2.3 0-4.4.9-6 2.5L4 8.3"/>
+                <path d="M4 4v4.3h4.3"/>
+              </svg>
+              <span class="btn__label">恢复示例图片</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet__foot">
+        <button id="toggleSolid" class="solid-toggle" type="button" role="switch" aria-checked="false"
+                data-state="off" data-testid="solid-toggle" aria-label="减弱透明效果">
+          <span class="solid-toggle__label">减弱透明效果</span>
+          <span class="solid-toggle__track" aria-hidden="true"><span class="solid-toggle__thumb"></span></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. Hidden file input (triggered by JS) -->
+  <input id="addPhotosInput" class="visually-hidden-input" data-testid="add-photos-input" type="file" hidden multiple
+         accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.heic,.heif"
+         tabindex="-1" aria-hidden="true">
+
+  <!-- 12. Toast (single persistent instance) -->
+  <div id="toastRegion" class="toast-region">
+    <div id="toast" class="toast glass glass--pill" data-testid="toast" role="status" aria-live="polite" aria-atomic="true"
+         data-variant="info" data-visible="false" data-toast-id="0">
+      <span class="toast__icon" aria-hidden="true">
+        <svg class="icon" data-icon="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M5 12.6l4.6 4.6L19.2 7.6"/>
+        </svg>
+        <svg class="icon" data-icon="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="8.6"/>
+          <path d="M12 11.2v5.2"/>
+          <path d="M12 7.8h.01"/>
+        </svg>
+      </span>
+      <span class="toast__msg"></span>
+      <button id="toastAction" class="lg-btn toast__action" type="button" data-testid="toast-action"
+              data-action="undo-clear" aria-label="撤销清空" hidden>撤销</button>
+    </div>
+  </div>
+
+  <!-- 13. Drop overlay -->
+  <div id="dropOverlay" class="drop-overlay" data-testid="drop-overlay" data-active="false" hidden aria-hidden="true">
+    <div class="drop-overlay__card">
+      <svg class="icon drop-overlay__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M7.4 6.4V5.9A2.4 2.4 0 0 1 9.8 3.5h8.3A2.4 2.4 0 0 1 20.5 5.9v8.3a2.4 2.4 0 0 1-2.4 2.4h-.5"/>
+        <rect x="4" y="6.6" width="12.6" height="13.8" rx="2.4"/>
+        <circle cx="8.3" cy="10.9" r="1.1"/>
+        <path d="M4.5 17.2l3.3-3.3a1.1 1.1 0 0 1 1.6 0l2.8 2.8"/>
+        <path d="M11.5 15.6l1-1a1.1 1.1 0 0 1 1.6 0l1.9 1.9"/>
+      </svg>
+      <h2 id="dropTitle" class="drop-overlay__title" data-testid="drop-title">松手，把照片放进图片库</h2>
+      <p class="drop-overlay__body">JPG、PNG、WebP、GIF、AVIF、HEIC 都可以，一次放多张也行</p>
+    </div>
+  </div>
+
+  <!-- 14. Screen reader live regions -->
+  <div id="a11yStatus" class="sr-only" data-testid="a11y-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="a11yAlert" class="sr-only" data-testid="a11y-alert" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+</div>
+
+<script defer src="assets/samples/manifest.js"></script>
+<script defer src="js/library.js"></script>
+<script defer src="js/audio.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/pwa.js"></script>
+</body>
+</html>
