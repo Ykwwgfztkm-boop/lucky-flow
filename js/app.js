@@ -5347,11 +5347,13 @@
     } catch (e) { /* noop */ }
 
     var settled = false;
+    /* 首次联网加载（例如手机 4G 打开公网地址）需要下载并解码 20 张示例照片，
+       1200ms 太紧会在正常网络下误报「加载有点慢」；给足 12 秒，期间继续显示骨架屏。 */
     var timeoutId = setTimeout(function () {
       if (settled) return;
       settled = true;
       finishBootTimeout();
-    }, 1200);
+    }, 12000);
 
     var p;
     try { p = lib.init(); } catch (e) { p = Promise.reject(e); }

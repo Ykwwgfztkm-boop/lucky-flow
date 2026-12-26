@@ -97,11 +97,37 @@
     var app = document.getElementById('app') || document.body;
     app.appendChild(hint);
 
-    /* 等主界面稳定一点再出现，不打扰首屏的封面入场 */
-    window.setTimeout(function () {
+    function reveal() {
       if (!document.body || readDismissed()) return;
       hint.classList.add('is-visible');
-    }, 1500);
+    }
+
+    /* 等主界面稳定一点再出现，不打扰首屏的封面入场；
+       如果首次引导气泡还在屏幕上，先等它被关掉再出现，避免两条提示挤在一起。 */
+    function tryReveal() {
+      var onboarding = document.getElementById('onboarding');
+      var onboardingVisible = !!(onboarding && !onboarding.hidden && onboarding.getAttribute('aria-hidden') !== 'true');
+      if (!onboardingVisible) { reveal(); return; }
+      var observer = new MutationObserver(function () {
+        if (!onboarding || onboarding.hidden) {
+          observer.disconnect();
+          window.setTimeout(reveal, 450);
+        }
+      });
+      try {
+        observer.observe(onboarding, { attributes: true, attributeFilter: ['hidden', 'class', 'aria-hidden'] });
+      } catch (e) {
+        window.setTimeout(reveal, 1200);
+        return;
+      }
+      /* 最多等 12 秒，之后无论如何都提示一次 */
+      window.setTimeout(function () {
+        observer.disconnect();
+        if (!readDismissed()) reveal();
+      }, 12000);
+    }
+
+    window.setTimeout(tryReveal, 1500);
   }
 
   if (document.readyState === 'loading') {

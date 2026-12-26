@@ -32,3 +32,13 @@
 - 桌面 1440×900、手机 390×844、小屏 320×568：无横向/纵向溢出、无重叠。
 - 抽取（单张/3 张/5 张）、跳过、不重复耗尽重置、数量不足夹紧、拖动+惯性、方向键、点击侧卡、滚轮、清空/撤销、图片库添加/移除/恢复/持久化、空状态、减少动态：全部通过，控制台 0 报错。
 - 最终截图见 `showcase/final/`，展示页见 `showcase/展示.html`。
+
+## 手机版（PWA）新增（下午）
+
+- **PWA 应用清单** `manifest.webmanifest`：应用名「Lucky Flow · 幸运封面」、独立全屏显示、主题色 `#050608`、192/512/自适应遮罩图标。
+- **App 图标** `assets/icons/`：深色玻璃相纸 + 琥珀星芒，生成 192 / 512 / maskable 512 / Apple Touch 180 / 1024 PNG；`index.html` 补齐 `apple-touch-icon`、`theme-color`、`apple-mobile-web-app-*` 等标签。
+- **Service Worker** `sw.js`（`lucky-flow-v3`）：预缓存界面、脚本、样式、图标与 20 张示例照片共 34 项；导航请求联网优先、断网回退缓存首页；其他同源静态资源缓存优先。改版时递增 `CACHE_VERSION` 即可让已安装用户自动更新。
+- **`js/pwa.js`**：仅在 HTTPS / localhost 注册 Service Worker；iPhone Safari 未安装状态首次访问时，等首次引导气泡关闭后在顶部出现一次「添加到主屏幕」提示（可关闭、记住选择、独立全屏模式下不显示）。
+- **移动端样式**：禁止网页橡皮筋回弹与横向误滑；小屏/刘海安全区沿用既有 `env(safe-area-inset-*)`；独立模式下去掉提示并保留触控优化。
+- **首屏加载修正**：公网首次加载需要下载并解码 20 张示例照片，原来 1200ms 的启动兜底会在正常网速下误报「加载有点慢，先显示空图库」；改为 12 秒（期间继续显示骨架屏），并让安装提示避开首次引导气泡，避免多条提示挤在顶部。
+- **公网部署**：GitHub 仓库 `Ykwwgfztkm-boop/lucky-flow`（公开），GitHub Pages 地址 `https://ykwwgfztkm-boop.github.io/lucky-flow/`；实测 HTTPS 下 Service Worker 已激活、`lucky-flow-v3` 缓存 34 项、断网刷新可完整加载 20 张示例并正常轮播，控制台 0 报错。展示页新增第 07 节「手机版」与扫码二维码（`showcase/final/15-qr-code.png`）。
