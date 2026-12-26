@@ -448,6 +448,7 @@
   var ambientPhotoId = null;
   var ambientLayer = 0;      // 0 = a, 1 = b
   var ambientClear = null;   // { layer, at }
+  var ambientSrcApplied = ''; // 当前已应用的环境图来源（用于判断后台主色是否已升级）
 
   // 时钟（只在 rAF 可见时推进；切后台自动暂停）
   var clock = 0;             // ms，所有计划/计时都用它
@@ -1164,7 +1165,7 @@
       layers[i].classList.remove('is-active');
       layers[i].style.backgroundImage = '';
     }
-    ambientIndex = -1; ambientPhotoId = null; ambientClear = null; ambientLayer = 0;
+    ambientIndex = -1; ambientPhotoId = null; ambientClear = null; ambientLayer = 0; ambientSrcApplied = '';
     if (dom.html) {
       dom.html.style.setProperty('--photo-rgb', '255 190 110');
       dom.html.style.setProperty('--photo-accent', '#FFC66D');
@@ -1175,6 +1176,13 @@
   function setAmbient(photo, idx, immediate) {
     if (!dom.html) return;
     if (!photo) { resetAmbient(); return; }
+    /* 示例照片启动时先用占位元数据；落定时若后台已解码出真实主色，就换用最新值 */
+    if (photo.isSample && window.LuckyLibrary && typeof window.LuckyLibrary.getById === 'function') {
+      try {
+        var fresh = window.LuckyLibrary.getById(photo.id);
+        if (fresh && fresh.ambient && fresh.accent) photo = fresh;
+      } catch (_) { /* ignore */ }
+    }
     var rgb = (typeof photo.rgb === 'string' && photo.rgb) ? photo.rgb : '255 190 110';
     var accent = photo.accent || '#FFC66D';
     dom.html.style.setProperty('--photo-rgb', rgb);
@@ -1185,7 +1193,9 @@
     ambientPhotoId = photo.id;
     var layers = dom.ambientLayers;
     if (layers.length < 2) return;
-    var bg = 'url("' + cssUrl(photo.ambient || photo.src || '') + '")';
+    var ambientSrc = photo.ambient || photo.src || '';
+    ambientSrcApplied = ambientSrc;
+    var bg = 'url("' + cssUrl(ambientSrc) + '")';
     if (immediate) {
       layers[0].style.backgroundImage = bg;
       layers[1].classList.remove('is-active');
@@ -1213,7 +1223,19 @@
     var idx = mod(Math.round(pos), N);
     var photo = state.photos[idx];
     if (!photo) return;
-    if (idx === ambientIndex && photo.id === ambientPhotoId) return;
+    if (idx === ambientIndex && photo.id === ambientPhotoId) {
+      /* 当前环境光如果还是启动占位值（ambient === src），而后台已算好真实主色，则补一次切换；
+         已经应用过真实环境图就跳过，避免同一张重复淡入。 */
+      var resolved = photo;
+      if (photo.isSample && window.LuckyLibrary && typeof window.LuckyLibrary.getById === 'function') {
+        try {
+          var upgraded = window.LuckyLibrary.getById(photo.id);
+          if (upgraded && upgraded.ambient && upgraded.accent) resolved = upgraded;
+        } catch (_) { /* ignore */ }
+      }
+      var resolvedAmbient = resolved.ambient || resolved.src || '';
+      if (resolvedAmbient === ambientSrcApplied) return;
+    }
     setAmbient(photo, idx, false);
   }
 

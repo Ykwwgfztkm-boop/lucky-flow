@@ -1,6 +1,7 @@
 /* Lucky Flow · 幸运封面 — 手机版（PWA）增强
- * 1) 注册 Service Worker，让已安装到主屏幕的 App 可以离线打开。
- * 2) 在 iPhone Safari（未安装状态）首次访问时，轻轻提示一次「添加到主屏幕」。
+ * 1) 注册 Service Worker，让已安装到主屏幕的 App 可以离线打开；检测到新版本时自动刷新一次。
+ * 2) 在 iPhone / iPad Safari（未安装状态）访问时，等首次引导结束后提示一次「添加到主屏幕」。
+ * 3) 独立全屏模式（iOS 26.x/27 偶发 safe-area-top 为 0）时，给顶部留出状态栏高度兜底。
  * 经典脚本，无依赖，不修改主交互引擎的任何状态。
  */
 (function () {
@@ -15,12 +16,20 @@
     location.hostname === '127.0.0.1';
 
   if (swSupported && isSecure) {
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloadingForUpdate = false;
+    /* 旧版本被新版本接管时刷新一次，避免「新 HTML 配旧 JS/CSS」；首次安装不刷新。 */
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      window.location.reload();
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').catch(function () { /* 静默降级 */ });
     });
   }
 
-  /* ---------- 2. 添加到主屏幕提示（仅 iPhone/iPad Safari，未安装时显示一次） ---------- */
+  /* ---------- 2. 基础环境判断 ---------- */
   function isStandalone() {
     try {
       if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
@@ -37,7 +46,9 @@
 
   function isSafari() {
     var ua = navigator.userAgent || '';
-    return /safari/i.test(ua) && !/crios|fxios|edgios|opios|chrome|android/i.test(ua);
+    /* 真正的 iOS Safari 一定带 Version/x.x 与 Safari/ 两段；排除 App 内置浏览器（GSA、FB、微信等）。 */
+    return /Version\/[\d.]+/i.test(ua) && /Safari\//i.test(ua) &&
+      !/crios|fxios|edgios|opios|gsa\/|fban|fbav|instagram|line\/|micromessenger|chrome|android/i.test(ua);
   }
 
   function readDismissed() {
@@ -48,6 +59,24 @@
     try { localStorage.setItem(INSTALL_HINT_KEY, '1'); } catch (e) { /* noop */ }
   }
 
+  /* ---------- 3. iOS 独立模式顶部安全区兜底 ----------
+   * iOS 26.1 / 26.5.2 / 27 beta 曾有 standalone 下 env(safe-area-inset-top) 报 0 的问题，
+   * 会让顶部胶囊贴到状态栏下面。这里实测一下：如果独立模式竖屏且读数为 0，就按 52px 处理。 */
+  function applyStandaloneSafeAreaFallback() {
+    if (!isStandalone() || !isIOS()) return;
+    if (window.innerHeight < window.innerWidth) return; /* 只处理竖屏 */
+    try {
+      var probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);' +
+        'visibility:hidden;pointer-events:none;opacity:0;';
+      (document.body || document.documentElement).appendChild(probe);
+      var inset = probe.getBoundingClientRect().height || 0;
+      if (probe.parentNode) probe.parentNode.removeChild(probe);
+      if (inset < 10) document.documentElement.setAttribute('data-safe-fallback', 'true');
+    } catch (e) { /* noop */ }
+  }
+
+  /* ---------- 4. 添加到主屏幕提示（仅 iPhone/iPad Safari，未安装时显示一次） ---------- */
   function buildInstallHint() {
     if (isStandalone() || !isIOS() || !isSafari() || readDismissed()) return;
 
@@ -68,7 +97,9 @@
 
     var text = document.createElement('p');
     text.className = 'install-hint__text';
-    text.textContent = '想当成 App 用？点底部的分享按钮，再选「添加到主屏幕」';
+    /* 不写死「底部」：iOS 26/27 默认紧凑布局里分享按钮收在菜单（•••）中；iPad 在顶部。
+       弹窗里的「作为网页 App 打开」默认开启，保留它才是全屏 App。 */
+    text.textContent = '想当成 App 用？点 Safari 的分享按钮（找不到就点菜单），选「添加到主屏幕」；弹窗里的「作为网页 App 打开」保持开启';
 
     var close = document.createElement('button');
     close.className = 'install-hint__close';
@@ -102,37 +133,61 @@
       hint.classList.add('is-visible');
     }
 
-    /* 等主界面稳定一点再出现，不打扰首屏的封面入场；
-       如果首次引导气泡还在屏幕上，先等它被关掉再出现，避免两条提示挤在一起。 */
-    function tryReveal() {
-      var onboarding = document.getElementById('onboarding');
-      var onboardingVisible = !!(onboarding && !onboarding.hidden && onboarding.getAttribute('aria-hidden') !== 'true');
-      if (!onboardingVisible) { reveal(); return; }
-      var observer = new MutationObserver(function () {
-        if (!onboarding || onboarding.hidden) {
-          observer.disconnect();
-          window.setTimeout(reveal, 450);
-        }
-      });
-      try {
-        observer.observe(onboarding, { attributes: true, attributeFilter: ['hidden', 'class', 'aria-hidden'] });
-      } catch (e) {
-        window.setTimeout(reveal, 1200);
-        return;
-      }
-      /* 最多等 12 秒，之后无论如何都提示一次 */
-      window.setTimeout(function () {
-        observer.disconnect();
-        if (!readDismissed()) reveal();
-      }, 12000);
+    function onboardingShowing() {
+      var o = document.getElementById('onboarding');
+      if (!o || o.hidden || o.getAttribute('aria-hidden') === 'true') return false;
+      try { if (window.getComputedStyle(o).display === 'none') return false; } catch (e) { /* noop */ }
+      return true;
     }
 
-    window.setTimeout(tryReveal, 1500);
+    /* 等主界面真正就绪（boot 结束）。首次引导会在就绪约 900ms 后出现，所以多等 1.5 秒：
+       - 引导气泡在屏幕上：等用户把它关掉再出现，避免两条提示挤在一起；
+       - 已经看过引导（不会出现）：直接出现。 */
+    function waitForBootThenHint() {
+      var body = document.body;
+      var st = body && body.dataset ? body.dataset.state : '';
+      if (!body || !st || st === 'boot') {
+        window.setTimeout(waitForBootThenHint, 300);
+        return;
+      }
+      window.setTimeout(function checkOnboarding() {
+        if (readDismissed()) return;
+        if (!onboardingShowing()) { reveal(); return; }
+        var onboarding = document.getElementById('onboarding');
+        var settled = false;
+        var observer = new MutationObserver(function () {
+          if (settled) return;
+          if (!onboarding || !onboardingShowing()) {
+            settled = true;
+            observer.disconnect();
+            window.setTimeout(reveal, 500);
+          }
+        });
+        try {
+          observer.observe(onboarding, { attributes: true, attributeFilter: ['hidden', 'class', 'aria-hidden'] });
+        } catch (e) {
+          settled = true;
+          return;
+        }
+        /* 兜底：用户一直没关引导，本次就不提示（不打扰），下次访问再说 */
+        window.setTimeout(function () {
+          settled = true;
+          try { observer.disconnect(); } catch (e) { /* noop */ }
+        }, 25000);
+      }, 1500);
+    }
+
+    window.setTimeout(waitForBootThenHint, 900);
+  }
+
+  function boot() {
+    applyStandaloneSafeAreaFallback();
+    buildInstallHint();
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', buildInstallHint);
+    document.addEventListener('DOMContentLoaded', boot);
   } else {
-    buildInstallHint();
+    boot();
   }
 })();

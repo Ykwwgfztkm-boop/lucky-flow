@@ -2415,3 +2415,89 @@ body {
   html, body { touch-action: manipulation; }
   .install-hint { display: none; }
 }
+
+/* 刘海 / 灵动岛 / 圆角屏：左右安全区（横屏与全屏时生效；竖屏时为 0 不影响布局） */
+.header {
+  left: calc(var(--chrome-inset) + env(safe-area-inset-left, 0px));
+  right: calc(var(--chrome-inset) + env(safe-area-inset-right, 0px));
+}
+.hint-bar {
+  left: calc(var(--chrome-inset) + env(safe-area-inset-left, 0px));
+}
+.install-hint {
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+}
+@media (max-width: 899px) {
+  .tray {
+    left: calc(var(--dock-inset) + env(safe-area-inset-left, 0px));
+    right: calc(var(--dock-inset) + env(safe-area-inset-right, 0px));
+  }
+  .dock {
+    left: calc(var(--dock-inset) + env(safe-area-inset-left, 0px));
+    right: calc(var(--dock-inset) + env(safe-area-inset-right, 0px));
+  }
+  .sheet__panel {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  .hint-bar {
+    right: calc(var(--chrome-inset) + env(safe-area-inset-right, 0px));
+  }
+  .toast-region {
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+}
+
+/* 安装提示与 Toast 共用顶部位置：出现 Toast 时先让提示淡出，避免互相遮挡 */
+body:has(#toast[data-visible="true"]) .install-hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* iOS 26.x/27 standalone 偶发 env(safe-area-inset-top) = 0 时的兜底（由 js/pwa.js 探测后设置） */
+html[data-safe-fallback="true"] {
+  --chrome-top: 52px;
+}
+html[data-safe-fallback="true"] .toast-region {
+  top: calc(52px + var(--chrome-h) + 10px);
+}
+
+/* 手机横屏且高度很矮时：空间不够排下卡片与控制栏，提示转回竖屏（仅触屏设备，桌面矮窗口不受影响） */
+.rotate-hint { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    background: var(--canvas-0, #050608);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+  }
+  .rotate-hint__icon {
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: var(--accent, #FFC66D);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rotate-hint__title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .rotate-hint__body {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary, #B4B9C4);
+  }
+}

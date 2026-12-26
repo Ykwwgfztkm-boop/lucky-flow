@@ -1052,6 +1052,20 @@
     };
   }
 
+  /* 快速启动用的占位元数据：不等待网络图片，先把照片列表交给界面。
+     真实的环境主色 / 平均色会在后台解码完成后写回 sampleEntries，
+     app.js 在落定取景时会用 getById() 读到最新值。 */
+  function fallbackSampleMeta(s) {
+    return {
+      ambient: s.src,
+      rgb: '255 190 110',
+      accent: '#FFC66D',
+      hue: 30,
+      width: 900,
+      height: 900
+    };
+  }
+
   async function runInit() {
     try {
       manifest = readManifest();
@@ -1154,24 +1168,49 @@
       rebuildDedupeSets();
       lastCreatedAt = maxCreated;
 
-      // 4. Decode visible samples (hidden ones are loaded lazily on restore/undo).
+      // 4. Visible samples: register immediately with lightweight placeholder meta so the
+      //    first screen renders without waiting for 20 network images to download/decode
+      //    (important on mobile networks). Real color/ambient meta upgrades in background.
       var visibleSamples = manifest.filter(function (s) { return !hiddenSet.has(s.id); });
-      var sampleResults = await mapLimit(visibleSamples, INIT_CONCURRENCY, async function (s) {
-        try {
-          var meta = await loadSampleMeta(s);
-          return { id: s.id, ok: true, meta: meta };
-        } catch (_) {
-          return { id: s.id, ok: false };
-        }
-      });
-      for (var si = 0; si < sampleResults.length; si++) {
-        var sr = sampleResults[si];
-        if (sr && sr.ok) sampleEntries.set(sr.id, { meta: sr.meta });
-        // missing / undecodable sample: silently skipped
+      for (var sfi = 0; sfi < visibleSamples.length; sfi++) {
+        sampleEntries.set(visibleSamples[sfi].id, { meta: fallbackSampleMeta(visibleSamples[sfi]) });
+      }
+      if (visibleSamples.length) {
+        upgradeSampleMetas(visibleSamples);
       }
     } catch (_) {
       // keep whatever partial state was built; boot must never break on library errors
     }
+  }
+
+  /* 后台补齐示例照片的真实主色 / 环境图；不阻塞 init。 */
+  function upgradeSampleMetas(list) {
+    mapLimit(list, INIT_CONCURRENCY, async function (s) {
+      var t0 = Date.now();
+      try {
+        var meta = await loadSampleMeta(s);
+        var entry = sampleEntries.get(s.id);
+        if (entry) entry.meta = meta;
+        return { id: s.id, ok: true };
+      } catch (_) {
+        return { id: s.id, ok: false, elapsed: Date.now() - t0 };
+      }
+    }).then(function (results) {
+      // 文件确实缺失（快速失败）时移除；只是网络慢（等到超时）则保留占位元数据，不丢照片。
+      var removed = false;
+      for (var i = 0; i < results.length; i++) {
+        var r = results[i];
+        if (r && r.ok === false && (r.elapsed || 0) < 2500) {
+          if (sampleEntries.has(r.id)) {
+            sampleEntries.delete(r.id);
+            removed = true;
+          }
+        }
+      }
+      if (removed) {
+        try { emitChange('remove'); } catch (_) { /* ignore */ }
+      }
+    }).catch(function () { /* never break on upgrade */ });
   }
 
   /*

@@ -181,7 +181,7 @@
   --card-size: clamp(220px, min(23.6vw, 38vh), 340px); /* 1440×900 → 340；≥900px 用此式 */
   --card-top: 46%;        /* 轮播圆心 y 比例；<900px 为 44% */
   --chrome-inset: 24px;   /* 桌面左右；移动 12px */
-  --chrome-top: 20px;     /* 移动 max(12px, safe-top) */
+  --chrome-top: max(20px, env(safe-area-inset-top, 0px)); /* 移动为 max(12px, safe-top)；桌面/iPad 也避开顶部安全区 */
   --chrome-h: 48px;       /* 移动 44px */
   --dock-h: 68px;         /* 移动 126px */
   --dock-inset: 24px;     /* 移动 12px */
@@ -228,7 +228,7 @@
 /* < 900px：移动几何档（与 §5 一致） */
 @media (max-width: 899px) {
   :root {
-    --card-size: min(68vw, 300px);          /* 390 → 265.2 */
+    --card-size: min(68vw, 300px, 44vh);    /* 390 → 265.2；矮屏（横屏）再按高度收紧 */
     --card-top: 44%;
     --chrome-inset: 12px;
     --chrome-top: max(12px, env(safe-area-inset-top, 0px));
