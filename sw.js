@@ -10,7 +10,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'lucky-flow-v7';
+var CACHE_VERSION = 'lucky-flow-v8';
 
 var BASE_PRECACHE = [
   './',
@@ -35,14 +35,6 @@ var BASE_PRECACHE = [
   './assets/samples/sample-10.jpg',
   './assets/samples/sample-11.jpg',
   './assets/samples/sample-12.jpg',
-  './assets/samples/sample-13.jpg',
-  './assets/samples/sample-14.jpg',
-  './assets/samples/sample-15.jpg',
-  './assets/samples/sample-16.jpg',
-  './assets/samples/sample-17.jpg',
-  './assets/samples/sample-18.jpg',
-  './assets/samples/sample-19.jpg',
-  './assets/samples/sample-20.jpg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',

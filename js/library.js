@@ -1183,33 +1183,15 @@
     }
   }
 
-  /* 后台补齐示例照片的真实主色 / 环境图；不阻塞 init。 */
+  /* 后台补齐示例照片的真实主色 / 环境图；不阻塞 init。
+     失败时保留占位元数据（不删除照片），等下次打开再补，避免网络抖动导致照片“凭空消失”。 */
   function upgradeSampleMetas(list) {
     mapLimit(list, INIT_CONCURRENCY, async function (s) {
-      var t0 = Date.now();
       try {
         var meta = await loadSampleMeta(s);
         var entry = sampleEntries.get(s.id);
         if (entry) entry.meta = meta;
-        return { id: s.id, ok: true };
-      } catch (_) {
-        return { id: s.id, ok: false, elapsed: Date.now() - t0 };
-      }
-    }).then(function (results) {
-      // 文件确实缺失（快速失败）时移除；只是网络慢（等到超时）则保留占位元数据，不丢照片。
-      var removed = false;
-      for (var i = 0; i < results.length; i++) {
-        var r = results[i];
-        if (r && r.ok === false && (r.elapsed || 0) < 2500) {
-          if (sampleEntries.has(r.id)) {
-            sampleEntries.delete(r.id);
-            removed = true;
-          }
-        }
-      }
-      if (removed) {
-        try { emitChange('remove'); } catch (_) { /* ignore */ }
-      }
+      } catch (_) { /* 保留占位 */ }
     }).catch(function () { /* never break on upgrade */ });
   }
 

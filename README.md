@@ -20,7 +20,7 @@
 
 公网地址：**https://ykwwgfztkm-boop.github.io/lucky-flow/**
 
-它已经做成 PWA（可安装的网页 App）：在 iPhone 上添加到主屏幕以后，桌面会有一个深色星芒图标；点开就是全屏、没有浏览器地址栏的「Lucky Flow」，**断网也能打开**（20 张示例照片、界面和交互都已缓存），联网时自动检查新版本。
+它已经做成 PWA（可安装的网页 App）：在 iPhone 上添加到主屏幕以后，桌面会有一个深色星芒图标；点开就是全屏、没有浏览器地址栏的「Lucky Flow」，**断网也能打开**（12 张内置照片、界面和交互都已缓存），联网时自动检查新版本。
 
 ### 添加到 iPhone 主屏幕（一次就好）
 
@@ -98,7 +98,7 @@ lucky-flow/
 │   ├── audio.js             # window.LuckyAudio：WebAudio 现场合成全部音效
 │   ├── app.js               # 交互引擎：3D 轮播、抽取转轮、拖动/键盘、图片库面板、__lucky 调试钩子
 │   └── pwa.js               # 手机版增强：注册 Service Worker + iPhone「添加到主屏幕」提示
-├── assets/samples/          # 20 张内置示例照片（900×900）+ manifest.js + CREDITS.md
+├── assets/samples/          # 12 张内置照片（作者提供，900×900）+ manifest.js + CREDITS.md
 ├── assets/icons/            # App 图标（192 / 512 / maskable / Apple Touch 180）
 ├── docs/
 │   ├── DESIGN.md            # 唯一事实来源：设计系统、动效参数、文案、验收清单
@@ -115,6 +115,6 @@ lucky-flow/
 
 ## 素材与版权
 
-- 20 张内置示例照片来自 [Lorem Picsum](https://picsum.photos)（图片来自 Unsplash，遵循 Unsplash License），每张的作者与原始链接记录在 [assets/samples/CREDITS.md](assets/samples/CREDITS.md)。
+- 内置的 12 张照片（`sample-01` 至 `sample-12`）由项目作者提供并随本站公开展示，画面说明见 [assets/samples/CREDITS.md](assets/samples/CREDITS.md)。早期设计阶段的 Lorem Picsum 示例照片已全部移除。
 - 你自己的照片保存在浏览器本地，不会写进代码或随项目分发。
 - 字体使用系统自带的 SF Pro / PingFang SC，不加载任何网络字体。

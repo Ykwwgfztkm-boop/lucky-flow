@@ -64,7 +64,7 @@
     <div id="headerActions" class="header-actions glass glass--pill">
       <button id="btnLibrary" class="lg-btn pill-btn" type="button" data-testid="library-button"
               aria-haspopup="dialog" aria-controls="sheetLibrary" aria-expanded="false"
-              aria-label="打开图片库，当前 20 张照片">
+              aria-label="打开图片库，当前 12 张照片">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
           <path d="M7.4 6.4V5.9A2.4 2.4 0 0 1 9.8 3.5h8.3A2.4 2.4 0 0 1 20.5 5.9v8.3a2.4 2.4 0 0 1-2.4 2.4h-.5"/>
           <rect x="4" y="6.6" width="12.6" height="13.8" rx="2.4"/>
@@ -73,7 +73,7 @@
           <path d="M11.5 15.6l1-1a1.1 1.1 0 0 1 1.6 0l1.9 1.9"/>
         </svg>
         <span class="pill-btn__label">图片库</span>
-        <span id="libraryCount" class="library-count" data-testid="library-count" data-count="20" aria-hidden="true">20</span>
+        <span id="libraryCount" class="library-count" data-testid="library-count" data-count="12" aria-hidden="true">12</span>
       </button>
 
       <button id="btnTilt" class="lg-btn pill-btn" type="button" data-testid="tilt-toggle"
@@ -106,7 +106,7 @@
 
   <!-- 4. Stage: carousel pool, halo, skeleton, empty state, skip hint -->
   <main id="stage" class="stage" tabindex="0" role="region" aria-roledescription="封面轮播"
-        aria-label="幸运封面轮播，共 20 张照片" data-count="20" data-halo="" data-testid="stage">
+        aria-label="幸运封面轮播，共 12 张照片" data-count="12" data-halo="" data-testid="stage">
 
     <div id="loader" class="loader" data-testid="loader" aria-hidden="true">
       <div class="loader__card" data-d="-2"></div>
@@ -237,7 +237,7 @@
       <header class="sheet__head">
         <div class="sheet__heading">
           <h2 id="sheetTitle" class="sheet__title" data-testid="sheet-title">图片库</h2>
-          <p id="sheetSubtitle" class="sheet__subtitle" data-testid="sheet-subtitle">共 20 张示例照片。都只存在这台电脑上，不会上传。</p>
+          <p id="sheetSubtitle" class="sheet__subtitle" data-testid="sheet-subtitle">共 12 张示例照片。都只存在这台电脑上，不会上传。</p>
         </div>
         <button id="btnSheetClose" class="lg-btn sheet__close" type="button" data-testid="sheet-close" aria-label="关闭图片库">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -254,7 +254,7 @@
           </svg>
           <span class="sheet-add__label">添加照片</span>
         </button>
-        <span id="sheetCount" class="sheet__count" data-testid="sheet-count">共 20 张（示例 20，我的 0）</span>
+        <span id="sheetCount" class="sheet__count" data-testid="sheet-count">共 12 张（示例 12，我的 0）</span>
         <button id="btnRestoreSamples" class="btn-solid sheet__restore" type="button" data-testid="restore-samples"
                 aria-label="恢复 0 张被移除的示例图片" hidden>
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -268,7 +268,7 @@
       <div id="sheetBody" class="sheet__body">
         <p id="sheetHintMany" class="sheet__hint-many" data-testid="sheet-hint-many" hidden>照片有点多，慢慢挑。</p>
 
-        <div id="photoGrid" class="photo-grid" data-testid="photo-grid" role="list" data-count="20">
+        <div id="photoGrid" class="photo-grid" data-testid="photo-grid" role="list" data-count="12">
           <div class="photo-grid__add" role="listitem"><button id="addTile" class="add-tile" type="button" data-testid="add-tile"
                     aria-label="添加照片，可一次选择多张，也可以把照片拖进窗口">
               <span class="add-tile__circle" aria-hidden="true">

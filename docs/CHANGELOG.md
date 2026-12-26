@@ -62,3 +62,12 @@
 - **权限与降级**：`requestTiltToggle()` 在点击手势内调用 iOS 13+ 的 `DeviceOrientationEvent.requestPermission()`；拒绝时提示去「设置 → Safari → 动作与方向访问」开启；开启后 1.6 秒内没收到有效陀螺仪事件会提示「没有检测到陀螺仪」并自动关闭；不支持 `DeviceOrientationEvent` 的设备给出提示。
 - **文案与提示**：`COPY.toast.tiltOn / tiltOff / tiltDenied / tiltNoSensor / tiltUnsupported`；开启后手机滑动提示胶囊变为「左右倾斜手机翻看」；`__lucky.getState().tilt` 暴露 enabled/supported/angle/velocity/seen；`__lucky.toggleTilt() / setTiltEnabled()` 供测试。
 - **实测**（iPhone UA 合成传感器事件）：基准 8° 时，倾斜 +20° 实测 4.05 卡/秒（公式 4.08），+8° 实测 1.19 卡/秒（公式 1.20），两者比值 0.294 与理论一致；左倾 −20° 为 −4.07 卡/秒；回正后自动吸附到整数位置（pos 8，整数）；关闭后提示文案恢复「左右滑动翻看」；未收到传感器事件时 1.6 秒自动关闭并提示；权限拒绝/允许两条路径、320px 布局均通过，控制台 0 报错。Service Worker 缓存版本升至 `lucky-flow-v7`。
+
+## 内置照片替换（12 张作者照片）
+
+- 按要求把项目内置照片全部替换为作者提供的 12 张照片：`assets/samples/sample-01.jpg` 至 `sample-12.jpg`（由 1206×1206 原图转为 900×900 JPEG，约 2.2 MB），移除原 `sample-13` 至 `sample-20` 的 Lorem Picsum 图片与 `docs/contact-sheet.*` 旧候选联系表。
+- `assets/samples/manifest.js` 重写为 12 条（标题：猫店玩伴、怼脸自拍、金毛同眠、列车随拍、白衣撸狗、冰咖午后、抱猫少年、连帽夜行、秋日街角、阳光侧脸、街边小坐、意面时光；含中文 alt 与「作者提供」署名）；`assets/samples/CREDITS.md` 改为作者提供说明。
+- `index.html` 初始占位计数由 20 改为 12；Service Worker 预缓存列表移除 sample-13..20，缓存版本升至 `lucky-flow-v8`（26 项）。
+- `library.js` 示例元数据后台补齐失败时改为保留占位（不再删除照片），避免网络抖动导致内置照片短暂缺失。
+- `showcase/final/` 全部实测截图（01–12、14、16）用新照片重拍；`13-sample-contact-sheet.jpg` 重制为 12 张新照片联系表（1200×1007）；`showcase/展示.html`、`README.md` 的文案、替代文字与统计（12 张内置照片）同步更新。
+- 实测：本地 12 张加载稳定（连续 3 次刷新均为 12）；抽中 sample-07；SW v8 控制下断网刷新完整加载 12 张并可抽取；控制台 0 报错。照片已随公开 GitHub Pages 站点公开。
