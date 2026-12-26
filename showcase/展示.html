@@ -176,8 +176,8 @@
     <p class="lead">一台摆在暗房里的「封面抽片机」。iPod Cover Flow 式的 3D 照片轮播平时自己慢慢转；点一下「抽取」，照片像转盘一样加速、带出动态模糊与合成音效，再缓缓停稳在随机抽中的那一张上，伴着一声玻璃质感的铃音飞进底部的玻璃托盘。</p>
     <div class="cta-row">
       <a class="btn" href="../index.html">打开 Lucky Flow 网站</a>
-      <a class="btn ghost" href="../README.md">使用说明（README）</a>
-      <span class="cta-note">纯静态 · 离线可用 · 无任何外部依赖</span>
+      <a class="btn ghost" href="https://ykwwgfztkm-boop.github.io/lucky-flow/" target="_blank" rel="noopener">在手机上打开（公网 HTTPS）</a>
+      <span class="cta-note">纯静态 · 离线可用 · 可添加到主屏幕当 App 用</span>
     </div>
   </header>
 
@@ -326,7 +326,50 @@
   </section>
 
   <section>
-    <div class="sec-head"><span class="sec-num">07</span><h2>项目在哪里</h2></div>
+    <div class="sec-head"><span class="sec-num">07</span><h2>手机版 · 主屏幕 App（PWA）</h2><p class="sec-sub">独立图标 · 全屏无地址栏 · 断网可用</p></div>
+    <div class="split">
+      <div class="panel">
+        <h3 style="margin:0 0 10px;font-size:17px;font-weight:650;">添加到 iPhone 主屏幕（一次就好）</h3>
+        <ol class="steps">
+          <li>用 iPhone 的 <b>Safari</b> 打开公网地址：<br><code style="word-break:break-all;">https://ykwwgfztkm-boop.github.io/lucky-flow/</code></li>
+          <li>点屏幕底部中间的 <b>分享</b> 按钮（方框 + 向上箭头）。</li>
+          <li>菜单里往下滑，选 <b>「添加到主屏幕」</b>。</li>
+          <li>右上角点 <b>「添加」</b>。桌面出现深色星芒图标，点开即全屏运行，像原生 App 一样；20 张示例照片与界面已缓存，<b>断网也能抽</b>。</li>
+        </ol>
+        <p class="note" style="margin-top:12px;">第一次用 iPhone Safari 打开时，页面顶部会出现一条安装提示（关闭后不再打扰）。从桌面图标打开的照片库存在 App 自己的存储里，和 Safari 里分开；以后固定从桌面图标打开、在里面添加自己的照片即可。</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;align-items:center;">
+        <figure class="shot" style="margin:0;max-width:300px;">
+          <img src="final/14-mobile-install-hint.png" width="390" height="844" alt="iPhone 上首次打开网站时的安装提示：顶部玻璃胶囊下方有一条深色提示“想当成 App 用？点底部的分享按钮，再选『添加到主屏幕』”，右侧有关闭按钮。">
+          <figcaption>首次在 iPhone Safari 打开时的提示</figcaption>
+        </figure>
+        <figure class="shot" style="margin:0;max-width:200px;padding:14px 14px 8px;background:#fff;">
+          <img src="final/15-qr-code.png" width="200" height="200" alt="扫码在手机上打开 Lucky Flow 公网地址的二维码" style="border-radius:8px;">
+          <figcaption style="padding:10px 4px 6px;background:none;color:#555;justify-content:center;">扫码在手机上打开</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="cards" style="margin-top:18px;">
+      <div class="card">
+        <span class="tag">INSTALLABLE</span>
+        <h3>可安装的 Web App</h3>
+        <p>新增 <code>manifest.webmanifest</code>（应用名、图标、全屏显示、主题色）与四套图标（192 / 512 / 自适应遮罩 / Apple Touch 180），iPhone、安卓、电脑 Chrome 都可添加到主屏幕或安装为应用。</p>
+      </div>
+      <div class="card">
+        <span class="tag">OFFLINE</span>
+        <h3>断网也能打开</h3>
+        <p>Service Worker 预缓存整套界面、脚本、样式与 20 张示例照片（约 2 MB）；下一次联网打开时自动检查并更新版本。你的照片始终只存在本机浏览器里。</p>
+      </div>
+      <div class="card">
+        <span class="tag">SAFE AREA</span>
+        <h3>为刘海和手势条让位</h3>
+        <p>全屏模式下自动避开灵动岛 / 状态栏与底部手势条；禁止网页橡皮筋回弹与误触缩放，按钮保持 44px 触控热区，并尊重「减弱动态 / 减弱透明 / 增强对比」系统偏好。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">08</span><h2>项目在哪里</h2></div>
     <div class="panel table-wrap">
       <table>
         <thead><tr><th>路径</th><th>说明</th></tr></thead>
@@ -334,7 +377,8 @@
           <tr><td><code>lucky-flow/启动.command</code></td><td>双击启动：本地服务器 + 自动打开浏览器（端口 8787，被占用自动后移）</td></tr>
           <tr><td><code>lucky-flow/index.html</code></td><td>网站入口（页面骨架）</td></tr>
           <tr><td><code>lucky-flow/css/</code></td><td><code>liquid-glass.css</code>（设计变量 + 玻璃材质 + 卡片/环境）+ <code>app.css</code>（布局与组件）</td></tr>
-          <tr><td><code>lucky-flow/js/</code></td><td><code>library.js</code>（图片库/IndexedDB）、<code>audio.js</code>（合成音效）、<code>app.js</code>（交互引擎）</td></tr>
+          <tr><td><code>lucky-flow/js/</code></td><td><code>library.js</code>（图片库/IndexedDB）、<code>audio.js</code>（合成音效）、<code>app.js</code>（交互引擎）、<code>pwa.js</code>（手机版注册与安装提示）</td></tr>
+          <tr><td><code>lucky-flow/manifest.webmanifest</code> · <code>sw.js</code> · <code>assets/icons/</code></td><td>PWA 应用清单、离线缓存 Service Worker、四套 App 图标</td></tr>
           <tr><td><code>lucky-flow/assets/samples/</code></td><td>20 张示例照片 + <code>manifest.js</code> + <code>CREDITS.md</code></td></tr>
           <tr><td><code>lucky-flow/docs/DESIGN.md</code></td><td>设计系统、动效参数、中文文案、验收清单（唯一事实来源）</td></tr>
           <tr><td><code>lucky-flow/README.md</code></td><td>使用说明：怎么玩、怎么换成自己的照片、常见问题</td></tr>
